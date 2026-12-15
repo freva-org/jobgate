@@ -24,6 +24,7 @@ just shell           # a shell in the dev image
 just up / down       # start or stop the backing services
 just dev             # everything: Keycloak, Slurm, jobgate submitting to it, live docs
 just try             # from a login to a finished job, while `just dev` runs
+just token           # a fresh gateway token, alone on stdout
 just logs [SERVICE]  # follow logs
 just test-keycloak   # token exchange end to end, against the real Keycloak
 just test-slurm      # submit and cancel through sudo, on a one-node Slurm
@@ -56,7 +57,20 @@ with py-oidc-auth-client (`dev-env/try-jobgate.py`):
 4. submit a job (`POST /api/v1/jobs`) and follow it until it ends.
 
 It prints the claims of each token and the job's states; `just try -- id`
-submits `id` instead. The job writes to `/tmp/jobgate/jane-<slurm id>.out`. `dev-env/jobgate-slurm.toml` shows the same with curl.
+submits `id` instead. The job writes to `/tmp/jobgate/jane-<slurm id>.out`.
+
+`just token` stops after step 3 and prints the new gateway token alone, for
+your own requests:
+
+```console
+JG=$(just token --password secret)
+curl -H "Jobgate-Caller-Token: jgc_dev-freva" -H "Authorization: Bearer $JG" \
+  http://jobgate.localhost:9999/api/v1/jobs
+```
+
+Each run mints a new token. The dev container starts afresh each time, so
+the login isn't cached between runs: without `--password`, every run asks
+for the device flow again. `dev-env/jobgate-slurm.toml` shows the same with curl.
 
 `just serve` runs jobgate alone in single-user mode in the dev container
 (`dev-env/jobgate.toml`), for when the Slurm image isn't wanted: tokens

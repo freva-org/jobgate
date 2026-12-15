@@ -9,7 +9,8 @@
 3. Trade the exchanged token at jobgate for a gateway token
    (``POST /api/v1/tokens``, with freva's caller token).
 4. Submit a job with the gateway token (``POST /api/v1/jobs``) and follow
-   it until it ends. Its output lands in /tmp/jobgate in the Slurm
+   it until it ends. ``--token-only`` stops after step 3 and prints the
+   gateway token alone (``just token``). Its output lands in /tmp/jobgate in the Slurm
    container, which is JOBGATE_DEV_OUTPUT (default /tmp/jobgate) on the host.
 
 Run it with ``just try`` (in the dev container, where every address of the
@@ -122,6 +123,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--password", help="log in with the password grant instead of the device flow"
     )
     parser.add_argument(
+        "--token-only",
+        action="store_true",
+        help="stop after step 3 and print only the gateway token, on stdout "
+        "(the rest goes to stderr): JG=$(just token --password secret)",
+    )
+    parser.add_argument(
         "--fresh",
         action="store_true",
         help="log in and exchange again, ignoring cached tokens",
@@ -138,6 +145,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> None:
     """Go from a login to a finished job, saying what each step gave."""
     args = parse_args(argv)
+    # With --token-only, stdout carries the token alone.
+    out = sys.stderr if args.token_only else sys.stdout
     issuer = args.keycloak.rstrip("/")
     api = f"{args.jobgate.rstrip('/')}/api/v1"
 
@@ -145,10 +154,13 @@ def main(argv: list[str] | None = None) -> None:
     subject: str | LoginFlow
     if args.password:
         subject = password_login(issuer, args.user, args.password)
-        print(f"1 login     {describe(subject)}")
+        print(f"1 login     {describe(subject)}", file=out)
     else:
         subject = LoginFlow(config=Config.from_discovery(issuer, client_id="freva-cli"))
-        print("1 login     device flow at freva-cli: open the address below, log in")
+        print(
+            "1 login     device flow at freva-cli: open the address below, log in",
+            file=out,
+        )
 
     # 2. freva exchanges it for a token of its own (RFC 8693).
     freva = Config.from_discovery(
@@ -159,7 +171,7 @@ def main(argv: list[str] | None = None) -> None:
     except AuthError as error:
         sys.exit(f"exchange at freva: {error}")
     user_token = exchanged["access_token"]
-    print(f"2 exchange  {describe(user_token)}")
+    print(f"2 exchange  {describe(user_token)}", file=out)
 
     # 3. jobgate: the exchanged token for a gateway token.
     caller = {"Jobgate-Caller-Token": CALLER_TOKEN}
@@ -169,7 +181,14 @@ def main(argv: list[str] | None = None) -> None:
         {**caller, "Authorization": f"Bearer {user_token}"},
         {"label": "try-jobgate"},
     )
-    print(f"3 gateway   token {new['id']} for {new['user']}, until {new['expires_at']}")
+    print(
+        f"3 gateway   token {new['id']} for {new['user']}, until {new['expires_at']}:\n"
+        f"            {new['token']}",
+        file=out,
+    )
+    if args.token_only:
+        print(new["token"])
+        return
 
     # 4. Submit, then follow the job until it ends.
     auth = {**caller, "Authorization": f"Bearer {new['token']}"}

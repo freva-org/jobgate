@@ -5,6 +5,7 @@
 #   just check           lint, types, docs and tests, as CI runs them
 #   just dev             everything: Keycloak, Slurm, jobgate submitting to it, live docs
 #   just try             from a login to a finished job, while `just dev` runs
+#   just token           a fresh gateway token: JG=$(just token --password secret)
 #   just docs-serve      the docs, live, at http://docs.localhost:9999
 #   just test-slurm      a one-node Slurm in a container, and submitting to it
 #
@@ -95,6 +96,11 @@ dev *args: up slurm-up
 [group('stack')]
 try *args: engine
     {{ run }} dev python dev-env/try-jobgate.py "$@"
+
+# A fresh gateway token, alone on stdout, while `just dev` runs: JG=$(just token --password secret)
+[group('stack')]
+token *args: engine
+    {{ run }} -T dev python dev-env/try-jobgate.py --token-only "$@"
 
 # jobgate alone, single-user, without Slurm: submitting fails (502); not with `just dev`, same port
 [group('stack')]
