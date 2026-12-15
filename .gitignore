@@ -15,3 +15,4 @@ report.xml
 site/
 .cache/
 result
+dev-env/jobgate-dev.db

@@ -1,0 +1,119 @@
+"""Settings from a TOML file, the environment and the command line."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import make_settings
+from pydantic import ValidationError
+
+from jobgate.config import load_settings, split_config_arg
+
+DIGEST = "a" * 64
+TOML = f"""
+port = 9000
+host = "10.0.0.1"
+
+[callers.freva]
+token_sha256 = ["{DIGEST}"]
+clients = ["freva"]
+
+[providers.dkrz]
+discovery_url = "https://kc.example.org/realms/dkrz/.well-known/openid-configuration"
+client_id = "jobgate"
+"""
+
+
+@pytest.fixture
+def config_file(tmp_path: Path) -> Path:
+    path = tmp_path / "jobgate.toml"
+    path.write_text(TOML)
+    return path
+
+
+def test_precedence(config_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JOBGATE_HOST", "10.0.0.2")
+    monkeypatch.setenv("JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET", "from-env")
+    settings = load_settings(["--config", str(config_file), "--port", "8443"])
+    assert settings.port == 8443  # command line over the file
+    assert settings.host == "10.0.0.2"  # environment over the file
+    provider = settings.providers["dkrz"]
+    assert provider.client_secret is not None
+    assert provider.client_secret.get_secret_value() == "from-env"
+    assert provider.client_id == "jobgate"  # the rest of the entry: from the file
+    assert "from-env" not in settings.model_dump_json()
+
+
+def test_config_file_from_the_environment(config_file: Path) -> None:
+    path, rest = split_config_arg(["--port", "1"], {"JOBGATE_CONFIG": str(config_file)})
+    assert path == config_file and rest == ["--port", "1"]
+    assert load_settings([], environ={"JOBGATE_CONFIG": str(config_file)}).port == 9000
+
+
+def test_missing_config_file(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        load_settings(["--config", str(tmp_path / "nope.toml")])
+
+
+def test_defaults() -> None:
+    settings = load_settings([], environ={})
+    assert settings.host == "127.0.0.1" and settings.mode == "single-user"
+    assert not settings.tls and settings.callers == {}
+
+
+def test_expected_issuer_and_lookups() -> None:
+    settings = make_settings()
+    assert settings.caller_of_client("climateclaw") == "claw"
+    assert settings.caller_of_client("nobody") is None
+    found = settings.provider_for_issuer("https://kc.example.org/realms/main")
+    assert found is not None and found[0] == "kc"
+    assert settings.provider_for_issuer("https://elsewhere") is None
+
+
+def test_issuer_from_discovery_url(config_file: Path) -> None:
+    settings = load_settings(["--config", str(config_file)])
+    assert (
+        settings.providers["dkrz"].expected_issuer
+        == "https://kc.example.org/realms/dkrz"
+    )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"tls_cert": "/x.pem"}, "tls_cert and tls_key"),
+        ({"mode": "multi-user"}, "allowed_groups"),
+        (
+            {"callers": {"a": {"token_sha256": ["secret"], "clients": ["x"]}}},
+            "not tokens",
+        ),
+        (
+            {
+                "callers": {
+                    "a": {"token_sha256": [DIGEST], "clients": ["x"]},
+                    "b": {"token_sha256": [DIGEST], "clients": ["x"]},
+                }
+            },
+            "a client identifies one caller",
+        ),
+        ({"providers": {"p": {"issuer": "https://i"}}}, "discovery_url"),
+        (
+            {"providers": {"p": {"discovery_url": "https://i/x"}}},
+            "exchange needs client_id",
+        ),
+        ({"port": 0}, "port"),
+        ({"surprise": 1}, "surprise"),
+    ],
+)
+def test_invalid(overrides: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        make_settings(**overrides)
+
+
+def test_entra_without_exchange_needs_no_client() -> None:
+    settings = make_settings(
+        providers={"entra": {"discovery_url": "https://i/x", "exchange": False}}
+    )
+    assert settings.providers["entra"].client_id is None

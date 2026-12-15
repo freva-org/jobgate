@@ -1,12 +1,8 @@
-"""Run the service: ``python -m jobgate`` (what ``just dev`` starts)."""
+"""``python -m jobgate``: the ``jobgate`` command (``just dev`` runs ``serve``)."""
 
-from . import __version__
+import sys
 
-
-def main() -> None:
-    """Start the service; replace with your own entry point."""
-    print(f"jobgate {__version__}: nothing to serve yet")
-
+from .cli import main
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

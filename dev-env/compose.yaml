@@ -47,18 +47,38 @@ services:
     command: ["sleep", "infinity"]
     init: true
     ports:
-      - "${DEV_PORT:-7777}:7777"   # the service of `just dev`
-      # - "8080:8080"              # e.g. Keycloak
+      - "${DEV_PORT:-7777}:7777"   # jobgate (just dev)
+      - "8080:8080"                # Keycloak
 
-  # An example backing service: replace it with yours.
-  #
-  # keycloak:
-  #   image: quay.io/keycloak/keycloak:26.4
-  #   command: ["start-dev"]
-  #   network_mode: service:net
-  #   environment:
-  #     KC_BOOTSTRAP_ADMIN_USERNAME: keycloak
-  #     KC_BOOTSTRAP_ADMIN_PASSWORD: secret
+  # The identity provider: realm "jobgate" from keycloak/import, with the
+  # clients freva (a caller) and jobgate, and the users jane (role hpc-user)
+  # and joe (none), password "secret". Admin console: keycloak / secret.
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.8}
+    network_mode: service:net
+    depends_on: [net]
+    command: ["start-dev", "--import-realm", "--hostname-strict=false"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: keycloak
+      KC_BOOTSTRAP_ADMIN_PASSWORD: secret
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_APPEND: "-Djava.net.preferIPv4Stack=true"
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro,z
+    # The image has no curl: ask the management port with bash alone.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
 
   # --- dev containers -------------------------------------------------------
 

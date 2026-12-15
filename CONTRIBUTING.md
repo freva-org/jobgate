@@ -23,7 +23,12 @@ just shell           # a shell in the dev image
 just up / down       # start or stop the backing services
 just dev             # the backing services plus the service, in the foreground
 just logs [SERVICE]  # follow logs
+just test-keycloak   # token exchange end to end, against the real Keycloak
 ```
+
+`just dev` runs jobgate with `dev-env/jobgate.toml` against the Keycloak of
+`dev-env/compose.yaml` (realm `jobgate`, users `jane` and `joe`, password
+`secret`); the file shows how to get a token with curl.
 
 `PY=3.12 just test` runs on another Python version. `COMPOSE=podman-compose
 just ...` uses podman instead of docker.

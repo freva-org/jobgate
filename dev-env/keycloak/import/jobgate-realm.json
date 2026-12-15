@@ -1,0 +1,78 @@
+{
+  "realm": "jobgate",
+  "displayName": "jobgate (development; throwaway credentials)",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "hpc-user",
+        "description": "Stands for an LDAP account: users with it may get a jobgate token."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "freva",
+      "description": "A caller (freva-rest): its users' tokens carry jobgate as audience.",
+      "publicClient": false,
+      "secret": "freva-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "jobgate audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "jobgate",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "jobgate",
+      "description": "jobgate itself: exchanges the user tokens callers send.",
+      "publicClient": false,
+      "secret": "jobgate-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "jobgate audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "jobgate",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "jane",
+      "enabled": true,
+      "email": "jane@example.org",
+      "emailVerified": true,
+      "firstName": "Jane",
+      "lastName": "Doe",
+      "realmRoles": ["hpc-user"],
+      "credentials": [{"type": "password", "value": "secret", "temporary": false}]
+    },
+    {
+      "username": "joe",
+      "enabled": true,
+      "email": "joe@example.org",
+      "emailVerified": true,
+      "firstName": "Joe",
+      "lastName": "Bloggs",
+      "credentials": [{"type": "password", "value": "secret", "temporary": false}]
+    }
+  ]
+}

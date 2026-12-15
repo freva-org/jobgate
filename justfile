@@ -110,6 +110,11 @@ shell: engine up
 test *args: engine up
     {{ tests }} test "$@"
 
+# Run the tests against the real Keycloak: token exchange end to end
+[group('tests')]
+test-keycloak *args: engine up
+    {{ tests }} test-keycloak "$@"
+
 # Run the tests on every supported Python version, then list what failed
 [group('tests')]
 test-all *args: engine up

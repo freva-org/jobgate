@@ -31,10 +31,15 @@ test *args:
 
 # --- services ---------------------------------------------------------------
 
-# Run the service (what `just dev` starts on the host)
+# Run jobgate with the dev settings (what `just dev` starts on the host)
 [group('services')]
-serve:
-    exec python -m jobgate
+serve *args:
+    exec python -m jobgate serve --config dev-env/jobgate.toml "$@"
+
+# Run the tests against the real Keycloak of compose (`just up` first)
+[group('services')]
+test-keycloak *args:
+    JOBGATE_TEST_KEYCLOAK=http://localhost:8080 python -m pytest tests/test_keycloak.py -v "$@"
 
 # --- quality ----------------------------------------------------------------
 
