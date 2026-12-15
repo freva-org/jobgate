@@ -3,7 +3,9 @@
 #   just setup           build the dev image, turn on the git hooks
 #   just test [ARGS]     the tests in a container on Python $PY
 #   just check           lint, types, docs and tests, as CI runs them
-#   just dev             the backing services plus the service, in the foreground
+#   just dev             everything: Keycloak, Slurm, jobgate submitting to it, live docs
+#   just try             from a login to a finished job, while `just dev` runs
+#   just docs-serve      the docs, live, at http://docs.localhost:9999
 #   just test-slurm      a one-node Slurm in a container, and submitting to it
 #
 # Everything but `release` runs in containers, one image per Python version
@@ -41,6 +43,8 @@ run := dc + " run --rm" + user_flag
 # Lint, types and docs need no backing services; the tests do.
 tools := run + " -T tools just"
 tests := run + " -T dev just"
+# Whom the long-running `docs` container runs as (see as_user).
+export DEV_USER := if as_user == "1" { `id -u` + ":" + `id -g` } else { "0:0" }
 
 [private]
 default:
@@ -82,10 +86,20 @@ hooks-off:
 up: engine
     {{ dc }} up -d --wait
 
-# The backing services plus the service, in the foreground (Ctrl-C stops it)
+# Everything: Keycloak, Slurm, jobgate (multi-user, submitting) and the live docs (Ctrl-C stops the last two)
 [group('stack')]
-dev: up
-    {{ run }} dev just serve
+dev *args: up slurm-up
+    DC="{{ dc }}" bash dev-env/dev.sh "$@"
+
+# From a login at Keycloak to a finished job, while `just dev` runs: just try --password secret
+[group('stack')]
+try *args: engine
+    {{ run }} dev python dev-env/try-jobgate.py "$@"
+
+# jobgate alone, single-user, without Slurm: submitting fails (502); not with `just dev`, same port
+[group('stack')]
+serve *args: up
+    {{ run }} dev just serve "$@"
 
 # Stop everything
 [group('stack')]
@@ -170,6 +184,11 @@ checks: engine
 docs: engine
     {{ tools }} docs
 
+# The docs, rebuilt on every change, at http://docs.localhost:<port> (Ctrl-C stops it)
+[group('quality')]
+docs-serve: up
+    {{ run }} dev just docs-serve
+
 # Lint, types, docs and tests, as CI runs them
 [group('quality')]
 check: checks docs test
@@ -182,7 +201,13 @@ check: checks docs test
 # Start the Slurm container (built on first use) and wait until it takes jobs
 [group('slurm')]
 slurm-up: engine
+    mkdir -p "${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}"
     {{ dc }} --profile slurm up -d --wait slurm
+
+# jobgate in multi-user mode in the Slurm container, without the docs (what `just dev` runs; not with it)
+[group('slurm')]
+slurm-serve *args: up slurm-up
+    {{ dc }} --profile slurm exec -u jobgate slurm just slurm-serve "$@"
 
 # A shell as the user jobgate in the Slurm container: sudo -u jane sbatch ...
 [group('slurm')]

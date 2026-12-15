@@ -9,8 +9,11 @@ mode). It knows nothing about the callers: who a user is, only an identity
 provider says.
 
 !!! note "Status"
-    This release has the tokens: callers get gateway tokens for their users.
-    Submitting and managing jobs comes next.
+    Callers get gateway tokens for their users and submit, follow and
+    cancel jobs with them, on Slurm. [Submitting jobs](http-api.md) shows
+    how, step by step; the [API reference](reference/index.html) lists
+    every field. A running gateway serves the same reference at
+    `/api/docs`.
 
 ## How a caller gets a token for a user
 
@@ -73,7 +76,7 @@ jobgate serve --config /etc/jobgate/jobgate.toml
 
 jobgate refuses to run as root and to serve plain HTTP on a non-loopback
 address; give it a certificate (`tls_cert`, `tls_key`). See
-[Configuration](configuration.md).
+[Configuration](admin/configuration.md).
 
 ## Try it locally
 
@@ -81,5 +84,7 @@ address; give it a certificate (`tls_cert`, `tls_key`). See
 just dev
 ```
 
-starts Keycloak (realm `jobgate`, users `jane` and `joe`, password `secret`)
-and jobgate with `dev-env/jobgate.toml`, which shows how to get a token.
+starts Keycloak (realm `jobgate`, users `jane` and `joe`, password `secret`),
+a one-node Slurm, and jobgate submitting to it in multi-user mode. `just try`
+then logs in, exchanges the token, gets a gateway token and submits a job;
+see `CONTRIBUTING.md`.

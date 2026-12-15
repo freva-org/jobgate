@@ -38,6 +38,11 @@ fi
 install -d -o munge -g munge -m 0755 /run/munge
 install -d -o slurm -g slurm /run/slurm
 rm -f /run/slurm/ready
+
+# The jobs' folder, mounted from the host (JOBGATE_DEV_OUTPUT): everyone
+# may write in it, nobody may touch another's files, as in /tmp.
+mkdir -p /tmp/jobgate
+chmod 1777 /tmp/jobgate
 runuser -u munge -- munged --force
 
 wait_until() {  # what, command...: up to 60 s

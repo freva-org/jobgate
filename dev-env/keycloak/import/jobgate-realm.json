@@ -14,11 +14,14 @@
   "clients": [
     {
       "clientId": "freva",
-      "description": "A caller (freva-rest): its users' tokens carry jobgate as audience.",
+      "description": "A caller (freva-rest): its users' tokens carry jobgate as audience. It may exchange its users' freva-cli tokens for its own.",
       "publicClient": false,
       "secret": "freva-secret",
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
       "protocolMappers": [
         {
           "name": "jobgate audience",
@@ -26,6 +29,36 @@
           "protocolMapper": "oidc-audience-mapper",
           "config": {
             "included.client.audience": "jobgate",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "freva-cli",
+      "description": "A user's own login (py-oidc-auth-client: device or code flow): its tokens carry freva as audience, so freva may exchange them.",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:53100/callback",
+        "http://localhost:53101/callback",
+        "http://localhost:53102/callback",
+        "http://localhost:53103/callback",
+        "http://localhost:53104/callback",
+        "http://localhost:53105/callback"
+      ],
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "true",
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "freva audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "freva",
             "access.token.claim": "true"
           }
         }

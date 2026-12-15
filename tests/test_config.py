@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -117,3 +118,23 @@ def test_entra_without_exchange_needs_no_client() -> None:
         providers={"entra": {"discovery_url": "https://i/x", "exchange": False}}
     )
     assert settings.providers["entra"].client_id is None
+
+
+def test_refresh_policy() -> None:
+    policy = make_settings(
+        job_refresh_seconds=2.5, job_reason_wait_seconds=0
+    ).refresh_policy
+    assert policy.interval == timedelta(seconds=2.5)
+    assert policy.reason_wait == timedelta(0)
+    with pytest.raises(ValidationError):
+        make_settings(job_refresh_seconds=0)
+
+
+@pytest.mark.parametrize("name", ["jobgate.toml", "jobgate-slurm.toml"])
+def test_dev_configs_load(name: str) -> None:
+    path = Path(__file__).parent.parent / "dev-env" / name
+    settings = load_settings(["--config", str(path)])
+    assert settings.callers["freva"].clients == ["freva"]
+    if name == "jobgate-slurm.toml":
+        assert settings.mode == "multi-user"
+        assert settings.scheduler.allowed_submit_options == ["begin", "qos"]

@@ -10,7 +10,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy.engine import Connection
 
-from jobgate.db import Base, UTCDateTime, create_engine, migrate
+from jobgate.db import Base, UTCDateTime, alembic_config, create_engine, migrate
 
 
 @pytest.mark.anyio
@@ -31,3 +31,9 @@ async def test_migrations_match_the_models(tmp_path: Path) -> None:
 def test_naive_datetimes_are_refused() -> None:
     with pytest.raises(ValueError, match="naive"):
         UTCDateTime().process_bind_param(datetime(2027, 1, 1), dialect=None)  # type: ignore[arg-type]
+
+
+def test_percent_encoded_urls_survive_alembic() -> None:
+    """A password with "@" is "%40" in the URL; configparser reads "%"."""
+    url = "postgresql+asyncpg://jobgate:p%40ss@db.example.org/jobgate"
+    assert alembic_config(url).get_main_option("sqlalchemy.url") == url

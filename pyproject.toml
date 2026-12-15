@@ -23,7 +23,9 @@ classifiers = [
 ]
 dependencies = [
     "alembic>=1.13",
+    "anyio>=4",
     "litestar>=2.25",
+    "msgspec>=0.18",
     "py-oidc-auth>=2612.3.0",
     "pydantic>=2.9",
     "pydantic-settings>=2.10",
@@ -36,7 +38,8 @@ dependencies = [
 [project.optional-dependencies]
 # Postgres in production (asyncpg driver).
 postgres = ["asyncpg>=0.29"]
-tests = ["pytest", "pytest-cov", "pytest-xdist", "anyio", "httpx"]
+# py-oidc-auth-client: tests/test_keycloak.py and dev-env/try-jobgate.py.
+tests = ["pytest", "pytest-cov", "pytest-xdist", "anyio", "httpx", "py-oidc-auth-client>=2611.0.0"]
 lint = ["ruff", "mypy", "codespell"]
 docs = ["zensical", "mkdocstrings-python"]
 # Everything the dev image and CI need; rust-just puts `just` on the PATH.
@@ -47,7 +50,7 @@ jobgate = "jobgate.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/freva-org/jobgate"
-Documentation = "https://jobgate.readthedocs.io"
+Documentation = "https://freva-org.github.io/jobgate/"
 Issues = "https://github.com/freva-org/jobgate/issues"
 
 [tool.flit.module]

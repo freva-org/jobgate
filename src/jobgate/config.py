@@ -19,36 +19,54 @@ can come from the environment, typically a secret::
     JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET=...
 
 On the command line such tables are JSON: ``--callers '{"freva": {...}}'``.
+
+Secrets can also come from files, one per setting, named like its
+environment variable (``JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET``), in the
+directory ``--secrets-dir`` or ``JOBGATE_SECRETS_DIR`` names, or systemd's
+``$CREDENTIALS_DIRECTORY`` (``LoadCredential=``). They rank between the
+environment and the TOML file.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
 from collections.abc import Mapping, Sequence
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
     SecretStr,
+    field_validator,
     model_validator,
 )
 from pydantic_settings import (
     BaseSettings,
     CliApp,
     CliSettingsSource,
+    NestedSecretsSettingsSource,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
     TomlConfigSettingsSource,
 )
 
+from .jobstate import RefreshPolicy
+
 DISCOVERY_SUFFIX = "/.well-known/openid-configuration"
 
 #: Environment variable naming the TOML file, if ``--config`` is not given.
 CONFIG_ENV = "JOBGATE_CONFIG"
+
+#: Environment variable naming the secrets directory, if ``--secrets-dir``
+#: is not given; then systemd's credentials directory, if any.
+SECRETS_ENV = "JOBGATE_SECRETS_DIR"
+CREDENTIALS_ENV = "CREDENTIALS_DIRECTORY"
 
 
 class CallerConfig(BaseModel):
@@ -149,6 +167,64 @@ class MultiUserConfig(BaseModel):
     """Users must have at least this uid, so no system account is ever used."""
 
 
+#: sbatch options callers may never set: jobgate sets them, or they change
+#: who the job runs as or what it runs.
+FORBIDDEN_OPTIONS = frozenset(
+    {"account", "array", "chdir", "error", "gid", "output", "partition", "uid", "wrap"}
+)
+
+
+class SchedulerConfig(BaseModel):
+    """The workload manager jobs go to."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    type: Literal["slurm"] = "slurm"
+    """The scheduler. Slurm only, so far; reflow's other backends can follow."""
+
+    sbatch: str = "/usr/bin/sbatch"
+    """sbatch, by absolute path: in multi-user mode the sudo rule names it."""
+
+    scancel: str = "/usr/bin/scancel"
+    """scancel, by absolute path."""
+
+    sacct: str = "/usr/bin/sacct"
+    """sacct, by absolute path."""
+
+    squeue: str = "/usr/bin/squeue"
+    """squeue, by absolute path."""
+
+    account: str = ""
+    """The account (project) jobs are charged to unless the request names
+    one; empty: the user's default account. Only in multi-user mode may a
+    request name another; the scheduler checks the user may use it."""
+
+    partition: str = ""
+    """The partition jobs go to unless the request names one; empty: the
+    scheduler's default."""
+
+    partitions: list[str] = []
+    """Partitions a request may choose, besides the default one."""
+
+    allowed_submit_options: list[str] = []
+    """Scheduler-specific options requests may set, by long name without
+    dashes, e.g. ``["constraint", "qos"]``. Never account, partition, uid,
+    gid, chdir, output, error, array or wrap: those are jobgate's."""
+
+    max_parallel_queries: int = Field(4, ge=1)
+    """Scheduler commands jobgate runs at the same time, at most."""
+
+    @field_validator("allowed_submit_options")
+    @classmethod
+    def _plain_option_names(cls, names: list[str]) -> list[str]:
+        for name in names:
+            if not re.fullmatch(r"[a-z][a-z0-9-]*", name):
+                raise ValueError(f"{name!r}: give an option's long name, e.g. qos")
+            if name.replace("-", "_") in FORBIDDEN_OPTIONS or name in FORBIDDEN_OPTIONS:
+                raise ValueError(f"callers may never set {name!r}")
+        return names
+
+
 class Settings(BaseSettings):
     """All jobgate settings."""
 
@@ -177,6 +253,19 @@ class Settings(BaseSettings):
     allow_plain_http: bool = False
     """Serve plain HTTP on a non-loopback address (behind a TLS proxy only)."""
 
+    public_url: str | None = None
+    """The URL users reach the gateway at, e.g.
+    ``https://jobgate.example.org`` or, behind a proxy that strips a path
+    prefix, ``https://services.example.org/jobgate``. The API docs show it
+    and send their test requests there. Unset: the docs use the address
+    each request came to (host and scheme from a trusted proxy's
+    ``X-Forwarded-*`` headers), without a path prefix."""
+
+    forwarded_allow_ips: list[str] = ["127.0.0.1", "::1"]
+    """Proxies whose ``X-Forwarded-For`` and ``X-Forwarded-Proto`` headers
+    are believed (addresses or networks, or ``*`` for any). Only the reverse
+    proxy in front of the gateway belongs here."""
+
     allow_root: bool = False
     """Start as uid 0. Only for containers whose root is not the host's
     root, such as rootless podman; never on a real host."""
@@ -194,8 +283,23 @@ class Settings(BaseSettings):
     multi_user: MultiUserConfig = MultiUserConfig()
     """Multi-user mode: sudo and who the gateway may act for."""
 
+    scheduler: SchedulerConfig = SchedulerConfig()
+    """The workload manager jobs go to."""
+
+    openapi: bool = True
+    """Serve the API docs at ``/api/docs`` and the OpenAPI schema at
+    ``/api/docs/openapi.json``."""
+
     token_max_lifetime_days: int = Field(90, ge=1)
     """Gateway tokens expire after at most this many days."""
+
+    job_refresh_seconds: float = Field(10.0, gt=0)
+    """Ask the scheduler about an unfinished job at most this often; reads in
+    between answer from the database."""
+
+    job_reason_wait_seconds: float = Field(600.0, ge=0)
+    """How long to keep asking about a job that ended before the scheduler's
+    accounting said why."""
 
     callers: dict[str, CallerConfig] = {}
     """Services that may call the gateway, by name."""
@@ -205,6 +309,18 @@ class Settings(BaseSettings):
 
     log_level: Literal["critical", "error", "warning", "info", "debug"] = "info"
     """Log level."""
+
+    @field_validator("public_url")
+    @classmethod
+    def _http_url(cls, url: str | None) -> str | None:
+        if url is None or not url.strip():
+            return None
+        parts = urlsplit(url.strip())
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError("give an http(s) URL, e.g. https://jobgate.example.org")
+        if parts.query or parts.fragment:
+            raise ValueError("no query or fragment in public_url")
+        return urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/"), "", ""))
 
     @model_validator(mode="after")
     def _consistent(self) -> Settings:
@@ -222,6 +338,14 @@ class Settings(BaseSettings):
         if self.mode == "multi-user" and not self.multi_user.allowed_groups:
             raise ValueError("multi-user mode needs multi_user.allowed_groups")
         return self
+
+    @property
+    def refresh_policy(self) -> RefreshPolicy:
+        """When cached job states are asked about again."""
+        return RefreshPolicy(
+            interval=timedelta(seconds=self.job_refresh_seconds),
+            reason_wait=timedelta(seconds=self.job_reason_wait_seconds),
+        )
 
     @property
     def tls(self) -> bool:
@@ -243,8 +367,37 @@ class Settings(BaseSettings):
         return None
 
 
-def _with_toml(path: Path) -> type[Settings]:
-    """Return a Settings class that also reads *path*, below the environment."""
+class _ValuesOnly(Settings):
+    """Settings from the values given, nothing else: no environment, no files."""
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return (init_settings,)
+
+
+def settings_of(**values: Any) -> Settings:
+    """Return settings with *values* and defaults only.
+
+    Unlike ``Settings(**values)``, the environment, secret files and the TOML
+    file play no part: for when the settings must not depend on where the
+    code runs, e.g. to check a file `jobgate init` wrote, or to build the
+    OpenAPI schema.
+    """
+    return _ValuesOnly(**values)
+
+
+def _with_sources(toml: Path | None, secrets: Path | None) -> type[Settings]:
+    """Return a Settings class that also reads *toml* and *secrets*.
+
+    Highest first: arguments, environment, secret files, TOML file.
+    """
 
     class FileSettings(Settings):
         @classmethod
@@ -256,8 +409,20 @@ def _with_toml(path: Path) -> type[Settings]:
             dotenv_settings: PydanticBaseSettingsSource,
             file_secret_settings: PydanticBaseSettingsSource,
         ) -> tuple[PydanticBaseSettingsSource, ...]:
-            toml = TomlConfigSettingsSource(settings_cls, toml_file=path)
-            return init_settings, env_settings, toml
+            sources: list[PydanticBaseSettingsSource] = [init_settings, env_settings]
+            if secrets is not None:
+                sources.append(
+                    NestedSecretsSettingsSource(
+                        file_secret_settings,
+                        secrets_dir=secrets,
+                        secrets_dir_missing="error",
+                        secrets_nested_delimiter="__",
+                        secrets_prefix="JOBGATE_",
+                    )
+                )
+            if toml is not None:
+                sources.append(TomlConfigSettingsSource(settings_cls, toml_file=toml))
+            return tuple(sources)
 
     FileSettings.__name__ = Settings.__name__
     return FileSettings
@@ -270,13 +435,31 @@ def split_config_arg(
 
     Returns the file (or ``None``) and the remaining arguments.
     """
+    path, _, rest = split_file_args(argv, environ)
+    return path, rest
+
+
+def split_file_args(
+    argv: Sequence[str], environ: Mapping[str, str]
+) -> tuple[Path | None, Path | None, list[str]]:
+    """Take ``--config FILE`` and ``--secrets-dir DIR`` out of *argv*.
+
+    Falls back to ``JOBGATE_CONFIG``, and to ``JOBGATE_SECRETS_DIR`` then
+    ``CREDENTIALS_DIRECTORY``. Returns the file, the directory (either may
+    be ``None``) and the remaining arguments.
+    """
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--config", "-c", type=Path)
+    parser.add_argument("--secrets-dir", type=Path)
     known, rest = parser.parse_known_args(list(argv))
     path: Path | None = known.config
     if path is None and environ.get(CONFIG_ENV):
         path = Path(environ[CONFIG_ENV])
-    return path, rest
+    secrets: Path | None = known.secrets_dir
+    for name in (SECRETS_ENV, CREDENTIALS_ENV):
+        if secrets is None and environ.get(name):
+            secrets = Path(environ[name])
+    return path, secrets, rest
 
 
 def load_settings(
@@ -292,8 +475,8 @@ def load_settings(
     argv : Sequence[str]
         Command-line options, ``--config FILE`` among them.
     environ : Mapping[str, str] | None
-        Only to name the TOML file (``JOBGATE_CONFIG``); the settings
-        themselves are read from ``os.environ``.
+        Only to name the TOML file (``JOBGATE_CONFIG``) and the secrets
+        directory; the settings themselves are read from ``os.environ``.
     prog : str
         Program name for ``--help``.
 
@@ -305,16 +488,20 @@ def load_settings(
     Raises
     ------
     FileNotFoundError
-        If the TOML file named does not exist.
+        If the TOML file or the secrets directory named does not exist.
 
     """
-    path, rest = split_config_arg(argv, os.environ if environ is None else environ)
+    path, secrets, rest = split_file_args(
+        argv, os.environ if environ is None else environ
+    )
+    if path is not None and not path.is_file():
+        raise FileNotFoundError(f"config file not found: {path}")
+    if secrets is not None and not secrets.is_dir():
+        raise FileNotFoundError(f"secrets directory not found: {secrets}")
     cls: type[Settings] = Settings
-    if path is not None:
-        if not path.is_file():
-            raise FileNotFoundError(f"config file not found: {path}")
-        cls = _with_toml(path)
+    if path is not None or secrets is not None:
+        cls = _with_sources(path, secrets)
     cli: CliSettingsSource[Settings] = CliSettingsSource(
-        cls, cli_prog_name=f"{prog} [--config FILE]"
+        cls, cli_prog_name=f"{prog} [--config FILE] [--secrets-dir DIR]"
     )
     return CliApp.run(cls, cli_args=rest, cli_settings_source=cli)

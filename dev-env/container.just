@@ -31,7 +31,7 @@ test *args:
 
 # --- services ---------------------------------------------------------------
 
-# Run jobgate with the dev settings (what `just dev` starts on the host)
+# Run jobgate alone, single-user, with dev-env/jobgate.toml (no Slurm here)
 [group('services')]
 serve *args:
     exec python -m jobgate serve --config dev-env/jobgate.toml "$@"
@@ -39,7 +39,12 @@ serve *args:
 # Run the tests against the real Keycloak of compose (`just up` first)
 [group('services')]
 test-keycloak *args:
-    JOBGATE_TEST_KEYCLOAK=http://localhost:8080 python -m pytest tests/test_keycloak.py -v "$@"
+    JOBGATE_TEST_KEYCLOAK=http://keycloak.localhost:${JOBGATE_DEV_PORT:-9999} python -m pytest tests/test_keycloak.py -v "$@"
+
+# Run jobgate in multi-user mode, as the user jobgate in the Slurm container (what `just dev` starts)
+[group('services')]
+slurm-serve *args:
+    exec python -m jobgate serve --config dev-env/jobgate-slurm.toml "$@"
 
 # Run the tests against the Slurm container, as the user jobgate in it (no pytest cache: the checkout isn't jobgate's)
 [group('services')]
@@ -80,7 +85,16 @@ spell *files:
 types:
     python -m mypy
 
+# Serve the docs, rebuilt on every change, at http://docs.localhost:<port> (the `docs` container of `just dev`)
+[group('quality')]
+docs-serve *args:
+    python -m jobgate openapi --output docs/reference/openapi.json
+    python -m jobgate.settingsdoc docs/admin/settings.md
+    exec zensical serve --dev-addr 127.0.0.1:8000 --external-origin http://docs.localhost:${JOBGATE_DEV_PORT:-9999} "$@"
+
 # Spell-check and build the docs into site/ (warnings fail the build)
 [group('quality')]
 docs: spell
+    python -m jobgate openapi --output docs/reference/openapi.json
+    python -m jobgate.settingsdoc docs/admin/settings.md
     zensical build --strict --clean

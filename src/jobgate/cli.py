@@ -2,10 +2,12 @@
 
 ::
 
+    jobgate init [OPTIONS]                     write a commented configuration file
     jobgate serve [--config FILE] [OPTIONS]    run the API
     jobgate migrate [--config FILE] [OPTIONS]  bring the database up to date
     jobgate config [--config FILE] [OPTIONS]   show the effective settings
     jobgate caller-token [--name NAME]         make a caller's server token
+    jobgate openapi [--output FILE]            write the OpenAPI schema (JSON)
 
 ``jobgate serve --help`` lists every setting.
 """
@@ -14,17 +16,25 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 import ipaddress
+import json
+import logging
 import os
 import sys
 from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
 
 from . import __version__
 from .config import Settings, load_settings
 from .db import create_engine, migrate
+from .init import Choices, check_config, render_config
 from .tokens import new_caller_token
 
-COMMANDS = ("serve", "migrate", "config", "caller-token")
+COMMANDS = ("init", "serve", "migrate", "config", "caller-token", "openapi")
 
 
 def is_loopback(host: str) -> bool:
@@ -80,8 +90,59 @@ def serve(settings: Settings) -> int:
         ssl_keyfile=str(settings.tls_key) if settings.tls_key else None,
         log_level=settings.log_level,
         server_header=False,
+        # Scheme and client address from X-Forwarded-*, from these only.
+        proxy_headers=True,
+        forwarded_allow_ips=",".join(settings.forwarded_allow_ips),
+        log_config=log_config(settings),
     )
     return 0
+
+
+class PublicAddress(logging.Filter):
+    """Say where users reach the gateway, where uvicorn says where it listens.
+
+    Behind a proxy or in a container, the address uvicorn listens on
+    (``127.0.0.1:7777``) is not the one to open; ``public_url`` is.
+    """
+
+    STARTED = "Uvicorn running on "
+
+    def __init__(self, public_url: str, docs: bool = True) -> None:
+        super().__init__()
+        self.public_url = public_url
+        self.docs = docs
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Rewrite uvicorn's start message; let every other record pass."""
+        if isinstance(record.msg, str) and record.msg.startswith(self.STARTED):
+            listening = (
+                record.getMessage()
+                .removeprefix(self.STARTED)
+                .removesuffix(" (Press CTRL+C to quit)")
+            )
+            docs = f" (API docs: {self.public_url}/api/docs)" if self.docs else ""
+            record.msg = (
+                "jobgate listening on %s, reached at %s%s (Press CTRL+C to quit)"
+            )
+            record.args = (listening, self.public_url, docs)
+            # uvicorn's coloured variant of the old message would win.
+            record.__dict__.pop("color_message", None)
+        return True
+
+
+def log_config(settings: Settings) -> dict[str, Any]:
+    """Return uvicorn's logging configuration, saying where users reach us."""
+    import uvicorn.config
+
+    config: dict[str, Any] = copy.deepcopy(uvicorn.config.LOGGING_CONFIG)
+    if settings.public_url:
+        config.setdefault("filters", {})["public_address"] = {
+            "()": PublicAddress,
+            "public_url": settings.public_url,
+            "docs": settings.openapi,
+        }
+        config["loggers"]["uvicorn.error"]["filters"] = ["public_address"]
+    return config
 
 
 def run_migrations(settings: Settings) -> int:
@@ -117,6 +178,181 @@ def caller_token(argv: Sequence[str]) -> int:
     return 0
 
 
+def init_parser() -> argparse.ArgumentParser:
+    """Return the parser of ``jobgate init``."""
+    parser = argparse.ArgumentParser(
+        prog="jobgate init",
+        description="Write a configuration file with every setting described: "
+        "the ones given here as values, the rest commented out with their "
+        "defaults. Secrets never go in; set them as environment variables or "
+        "secret files (systemd: LoadCredential=).",
+    )
+    out = parser.add_argument_group("the file")
+    out.add_argument(
+        "--output",
+        "-o",
+        default="jobgate.toml",
+        help="where to write it; - for stdout (default: jobgate.toml)",
+    )
+    out.add_argument("--force", action="store_true", help="overwrite an existing file")
+    server = parser.add_argument_group("the server")
+    server.add_argument("--mode", choices=["single-user", "multi-user"])
+    server.add_argument("--host")
+    server.add_argument("--port", type=int)
+    server.add_argument("--public-url", help="e.g. https://jobgate.example.org")
+    server.add_argument("--tls-cert", help="certificate (PEM): serve HTTPS directly")
+    server.add_argument("--tls-key", help="private key (PEM)")
+    server.add_argument(
+        "--behind-proxy",
+        action="store_true",
+        help="plain HTTP on --host for a TLS reverse proxy (allow_plain_http)",
+    )
+    server.add_argument(
+        "--database-url", help="default: SQLite in the working directory"
+    )
+    jobs = parser.add_argument_group("jobs")
+    jobs.add_argument(
+        "--allowed-group",
+        action="append",
+        default=[],
+        metavar="GROUP",
+        help="multi-user mode: users must be in one of these groups (repeat)",
+    )
+    jobs.add_argument("--partition", help="the default partition")
+    jobs.add_argument("--account", help="the default account")
+    idp = parser.add_argument_group("identity provider")
+    idp.add_argument("--provider", metavar="NAME", help="its name, e.g. dkrz")
+    idp.add_argument("--discovery-url", help="its .well-known/openid-configuration URL")
+    idp.add_argument("--client-id", help="the gateway's client at the provider")
+    idp.add_argument(
+        "--no-exchange",
+        action="store_true",
+        help="only validate user tokens, don't exchange them (Entra ID)",
+    )
+    caller = parser.add_argument_group("caller")
+    caller.add_argument(
+        "--caller",
+        metavar="NAME",
+        help="a calling service, e.g. freva: makes its server token too",
+    )
+    caller.add_argument(
+        "--caller-client",
+        action="append",
+        default=[],
+        metavar="CLIENT",
+        help="the caller's OIDC client id (azp); repeat for several",
+    )
+    return parser
+
+
+def init_choices(args: argparse.Namespace) -> tuple[Choices, str | None]:
+    """Return what *args* chose, and the new caller token if one was made."""
+    simple = {
+        "mode": args.mode,
+        "host": args.host,
+        "port": args.port,
+        "public_url": args.public_url,
+        "tls_cert": args.tls_cert,
+        "tls_key": args.tls_key,
+        "database_url": args.database_url,
+        "allow_plain_http": True if args.behind_proxy else None,
+        "multi_user.allowed_groups": args.allowed_group or None,
+        "scheduler.partition": args.partition,
+        "scheduler.account": args.account,
+    }
+    choices = Choices(values={k: v for k, v in simple.items() if v is not None})
+    if args.provider or args.discovery_url or args.client_id:
+        choices.provider = args.provider or "default"
+        provider = {
+            "discovery_url": args.discovery_url,
+            "client_id": args.client_id,
+            "exchange": False if args.no_exchange else None,
+        }
+        choices.provider_values = {k: v for k, v in provider.items() if v is not None}
+    token = None
+    if args.caller:
+        token, digest = new_caller_token()
+        choices.caller = args.caller
+        choices.caller_values = {
+            "token_sha256": [digest],
+            "clients": args.caller_client or [args.caller],
+        }
+    return choices, token
+
+
+def init(argv: Sequence[str]) -> int:
+    """Write a commented configuration file (``jobgate init``)."""
+    args = init_parser().parse_args(list(argv))
+    if args.mode == "multi-user" and not args.allowed_group:
+        print(
+            "jobgate init: multi-user mode needs --allowed-group GROUP: the "
+            "gateway acts only for users in these groups",
+            file=sys.stderr,
+        )
+        return 2
+    choices, token = init_choices(args)
+    text = render_config(choices)
+    try:
+        check_config(text)
+    except ValidationError as exc:
+        for error in exc.errors():
+            where = ".".join(str(p) for p in error["loc"]) or "settings"
+            print(f"jobgate init: {where}: {error['msg']}", file=sys.stderr)
+        return 2
+    if args.output == "-":
+        sys.stdout.write(text)
+    else:
+        path = Path(args.output)
+        flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if args.force else os.O_EXCL)
+        try:
+            descriptor = os.open(path, flags, 0o600)
+        except FileExistsError:
+            print(
+                f"jobgate init: {path} exists; --force overwrites it", file=sys.stderr
+            )
+            return 2
+        except OSError as exc:
+            print(f"jobgate init: can't write {path}: {exc.strerror}", file=sys.stderr)
+            return 2
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            file.write(text)
+        print(f"Wrote {path} (only you can read it).", file=sys.stderr)
+    if token is not None:
+        print(
+            f"\nThe server token of caller {choices.caller!r}, shown this once "
+            f"(the file holds only its hash):\n\n  {token}\n",
+            file=sys.stderr,
+        )
+    if choices.provider:
+        variable = f"JOBGATE_PROVIDERS__{choices.provider.upper()}__CLIENT_SECRET"
+        print(
+            f"Set the provider's client secret as {variable}, in the "
+            "environment or as a secret file.",
+            file=sys.stderr,
+        )
+    return 0
+
+
+def write_openapi(argv: Sequence[str]) -> int:
+    """Write the OpenAPI schema of the HTTP API, e.g. for the docs."""
+    parser = argparse.ArgumentParser(
+        prog="jobgate openapi",
+        description="Write the OpenAPI schema of jobgate's HTTP API as JSON.",
+    )
+    parser.add_argument(
+        "--output", "-o", type=Path, help="the file to write (default: stdout)"
+    )
+    args = parser.parse_args(list(argv))
+    from .app import openapi_document  # the app pulls in a lot; only here
+
+    text = json.dumps(openapi_document(), indent=2, ensure_ascii=False) + "\n"
+    if args.output is None:
+        sys.stdout.write(text)
+    else:
+        args.output.write_text(text, encoding="utf-8")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``jobgate`` command."""
     args = list(sys.argv[1:] if argv is None else argv)
@@ -135,6 +371,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     if command == "caller-token":
         return caller_token(rest)
+    if command == "init":
+        return init(rest)
+    if command == "openapi":
+        return write_openapi(rest)
     try:
         settings = load_settings(rest, prog=f"jobgate {command}")
     except FileNotFoundError as exc:

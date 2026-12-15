@@ -98,6 +98,8 @@ class SystemUser:
     name: str
     uid: int
     groups: frozenset[str]
+    home: str = ""
+    """The home directory; jobs run there unless the caller says otherwise."""
 
 
 def check_system_user(user: SystemUser | None, policy: MultiUserConfig) -> None:
@@ -135,4 +137,6 @@ def lookup_system_user(name: str) -> SystemUser | None:
             groups.add(grp.getgrgid(gid).gr_name)
         except KeyError:
             continue
-    return SystemUser(name=name, uid=entry.pw_uid, groups=frozenset(groups))
+    return SystemUser(
+        name=name, uid=entry.pw_uid, groups=frozenset(groups), home=entry.pw_dir
+    )

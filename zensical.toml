@@ -4,22 +4,32 @@
 [project]
 site_name = "jobgate"
 site_description = "Submit, cancel and query workload-manager jobs on behalf of users"
-# Read the Docs serves the docs here. Zensical cannot read environment
-# variables in this file, so the URL is written out.
-site_url = "https://jobgate.readthedocs.io/"
+# GitHub Pages serves the docs here (.github/workflows/docs.yaml).
+site_url = "https://freva-org.github.io/jobgate/"
 repo_url = "https://github.com/freva-org/jobgate"
 repo_name = "freva-org/jobgate"
 docs_dir = "docs"
 site_dir = "site"
 nav = [
   { "Home" = "index.md" },
-  { "Configuration" = "configuration.md" },
+  { "Submitting jobs" = "http-api.md" },
+  { "API reference" = "reference/index.html" },
+  { "Administration" = [
+    { "Installation" = "admin/install.md" },
+    { "Configuration" = "admin/configuration.md" },
+    { "Web server and TLS" = "admin/webserver.md" },
+    { "systemd" = "admin/systemd.md" },
+    { "Multi-user mode" = "admin/multi-user.md" },
+    { "Operations" = "admin/operations.md" },
+    { "Settings reference" = "admin/settings.md" },
+  ] },
   { "Python reference" = "api.md" },
 ]
 
 [project.theme]
 features = [
   "content.code.copy",
+  "content.tabs.link",
   "navigation.footer",
   "navigation.sections",
   "navigation.top",
@@ -48,6 +58,10 @@ pymdownx.inlinehilite = {}
 pymdownx.superfences = {}
 pymdownx.details = {}
 pymdownx.tabbed.alternate_style = true
+# Include files from the repository (contrib/), so the docs show them as
+# they are: --8<-- "contrib/systemd/jobgate.service"
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
 
 # API pages from the docstrings (numpy style, as ruff checks them).
 [project.plugins.mkdocstrings.handlers.python]

@@ -87,12 +87,28 @@ jobs:
       - if: ${{ failure() }}
         run: $DC logs slurm
 
+  # The systemd units and the sudoers rule in contrib/.
+  contrib:
+    name: systemd units and sudoers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # `systemd-analyze verify` wants the programs the units start; visudo
+      # wants root, so the check runs as root, with root's ~/.local/bin.
+      - run: |
+          sudo useradd --system --no-create-home jobgate
+          sudo install -d /opt/jobgate/bin /root/.local/bin
+          sudo ln -s /bin/true /opt/jobgate/bin/jobgate
+          sudo ln -s /bin/true /root/.local/bin/jobgate
+      - run: sudo env XDG_RUNTIME_DIR="$(mktemp -d)" contrib/check.sh
+
   # The one check to require in the branch protection: passes when every
   # job above did.
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [lint, docs, test, slurm]
+    needs: [lint, docs, test, slurm, contrib]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

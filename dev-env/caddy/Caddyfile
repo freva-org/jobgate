@@ -1,0 +1,44 @@
+# The front door of the dev stack: the one port compose publishes
+# (JOBGATE_DEV_PORT, default 9999), and a routing table by host name.
+#
+#   http://localhost:9999            this list, as a page
+#   http://jobgate.localhost:9999    jobgate (`just dev` or `just slurm-serve`)
+#   http://keycloak.localhost:9999   Keycloak
+#   http://docs.localhost:9999       the docs, live (`just dev` or `just docs-serve`)
+#
+# Browsers and curl send *.localhost to 127.0.0.1 by themselves. Inside the
+# containers, the net service's extra_hosts do the same, so the addresses
+# (and Keycloak's issuer) are the same everywhere.
+#
+# Every service shares one network namespace, so each listens on its own
+# port on 127.0.0.1. To add a service, e.g. another identity provider:
+#
+#   http://other.localhost:{$DEV_PORT} {
+#       reverse_proxy 127.0.0.1:<its port>
+#   }
+#
+# plus `other.localhost:127.0.0.1` in the net service's extra_hosts.
+{
+	admin off
+	auto_https off
+}
+
+http://localhost:{$DEV_PORT} {
+	root * /srv
+	file_server
+}
+
+http://jobgate.localhost:{$DEV_PORT} {
+	# Caddy sets X-Forwarded-For and -Proto and keeps Host, as a production
+	# proxy would; jobgate believes them from 127.0.0.1 (forwarded_allow_ips).
+	reverse_proxy 127.0.0.1:7777
+}
+
+http://keycloak.localhost:{$DEV_PORT} {
+	reverse_proxy 127.0.0.1:8080
+}
+
+http://docs.localhost:{$DEV_PORT} {
+	# zensical serve: the live reload is a websocket, which Caddy passes on.
+	reverse_proxy 127.0.0.1:8000
+}

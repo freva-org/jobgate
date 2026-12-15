@@ -12,10 +12,12 @@ import getpass
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import KC, AppFactory, Harness
 from reflow.executors import ElementState, JobResources, JobStatus
 from reflow.executors.slurm import SlurmExecutor
 from reflow.executors.util import ExecutorError
@@ -158,3 +160,93 @@ def test_sudo_rule_is_narrow(user: str, command: list[str]) -> None:
         ["sudo", "-n", "-u", user, "--", *command], capture_output=True, check=False
     )
     assert result.returncode != 0
+
+
+# --- the jobs API, end to end --------------------------------------------------
+#
+# The app runs in-process with the test harness's identity provider (no
+# Keycloak needed), and the container's real Slurm, sudo and users: the
+# path a request takes from the API to a job running as jane.
+
+MULTI_USER = {"mode": "multi-user", "multi_user": {"allowed_groups": ["hpc"]}}
+
+
+@pytest.fixture
+def api(make_app: AppFactory) -> Harness:
+    """jobgate in multi-user mode, on this container's Slurm."""
+    return make_app(real_scheduler=True, **MULTI_USER)
+
+
+def api_token(api: Harness, user: str = "jane") -> str:
+    """Return a gateway token of *user*."""
+    response = api.client.post(
+        "/api/v1/tokens",
+        headers=api.headers(KC.token(sub=f"sub-{user}", preferred_username=user)),
+        json={},
+    )
+    assert response.status_code == 201, response.text
+    token: str = response.json()["token"]
+    return token
+
+
+def api_submit(api: Harness, token: str, command: list[str]) -> dict[str, Any]:
+    """Submit *command* through the API; return the job."""
+    body = {"command": command, "workdir": "/tmp", "output": "/dev/null", "mem": "100M"}
+    response = api.client.post("/api/v1/jobs", headers=api.headers(token), json=body)
+    assert response.status_code == 201, response.text
+    job: dict[str, Any] = response.json()
+    return job
+
+
+def api_poll(
+    api: Harness, token: str, job_id: str, done: Callable[[dict[str, Any]], bool]
+) -> dict[str, Any]:
+    """Poll the job until *done*, moving the app's clock past each refresh."""
+    deadline = time.monotonic() + TIMEOUT
+    while True:
+        api.clock.advance(seconds=10)
+        response = api.client.get(f"/api/v1/jobs/{job_id}", headers=api.headers(token))
+        assert response.status_code == 200, response.text
+        job: dict[str, Any] = response.json()
+        if done(job):
+            return job
+        if job["final"] or time.monotonic() > deadline:
+            pytest.fail(f"job {job_id}: {job}")
+        time.sleep(0.5)
+
+
+def test_api_runs_a_job_as_the_user(api: Harness) -> None:
+    token = api_token(api)
+    job = api_submit(api, token, ["id", "-un"])
+    final = api_poll(api, token, job["id"], lambda j: j["final"])
+    assert (final["status"], final["reason"]) == ("ENDED", "COMPLETED")
+    assert job_field(job["scheduler_job_id"], "User") == "jane"
+
+
+def test_api_reports_failure(api: Harness) -> None:
+    token = api_token(api)
+    job = api_submit(api, token, ["false"])
+    final = api_poll(api, token, job["id"], lambda j: j["final"])
+    assert final["reason"] == "FAILED"
+
+
+def test_api_cancel(api: Harness) -> None:
+    token = api_token(api)
+    job = api_submit(api, token, ["sleep", "300"])
+    api_poll(api, token, job["id"], lambda j: j["status"] == "RUNNING")
+    response = api.client.delete(
+        f"/api/v1/jobs/{job['id']}", headers=api.headers(token)
+    )
+    assert response.status_code == 202, response.text
+    final = api_poll(api, token, job["id"], lambda j: j["final"])
+    assert final["reason"] == "CANCELLED"
+
+
+@pytest.mark.parametrize("user", ["root", "slurm"])
+def test_api_refuses_system_accounts(api: Harness, user: str) -> None:
+    response = api.client.post(
+        "/api/v1/tokens",
+        headers=api.headers(KC.token(sub=f"sub-{user}", preferred_username=user)),
+        json={},
+    )
+    assert response.status_code == 403

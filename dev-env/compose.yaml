@@ -2,19 +2,30 @@
 #
 # The justfile drives this file; you rarely need it directly.
 #
-#   just up     the backing services, in the background
-#   just dev    the backing services plus the service, in the foreground
-#   just test   the tests, in a container on Python $PY
+#   just up           the backing services, in the background
+#   just dev          everything: these, Slurm, jobgate submitting to it, the docs
+#   just docs-serve   the docs, live
+#   just test         the tests, in a container on Python $PY
 #   just test-slurm   a one-node Slurm, and jobgate submitting to it
 #
 # Plain `docker compose -f dev-env/compose.yaml up -d` (or podman-compose)
 # starts only the backing services: the dev containers sit in the "dev"
 # profile, Slurm in the "slurm" profile. That is what CI does before running the tests on the runner.
 #
-# Every service joins the network namespace of `net`, so inside any
-# container the services are all on localhost: the same addresses the host,
-# the browser and CI use, without any hostname tricks. Publish every port on
-# `net`.
+# One port reaches everything: JOBGATE_DEV_PORT (default 9999), where Caddy
+# routes by host name (caddy/Caddyfile):
+#
+#   http://localhost:9999            a page listing the services
+#   http://jobgate.localhost:9999    jobgate
+#   http://keycloak.localhost:9999   Keycloak
+#   http://docs.localhost:9999       the docs, live
+#
+# Nothing else is published, so this stack runs next to other projects'
+# (another Keycloak on 8080, say). Every service joins the network namespace
+# of `net` and listens on its own port on 127.0.0.1; `net`'s extra_hosts
+# send the *.localhost names to 127.0.0.1 inside the containers too, so
+# every address, Keycloak's issuer included, is the same in the browser, on
+# the host and in the containers.
 #
 # Credentials here are throwaway dev values.
 name: jobgate-dev
@@ -35,6 +46,14 @@ x-dev-image: &dev-image
     # The justfile may run the container as your uid, which has no passwd
     # entry in the image; getpass.getuser() then falls back to $USER.
     USER: ${USER:-dev}
+    <<: &dev-addresses
+      # The front door's port is the developer's choice: the addresses
+      # in the dev configs follow it.
+      JOBGATE_DEV_PORT: ${JOBGATE_DEV_PORT:-9999}
+      JOBGATE_PUBLIC_URL: http://jobgate.localhost:${JOBGATE_DEV_PORT:-9999}
+      JOBGATE_PROVIDERS__DEV__DISCOVERY_URL: http://keycloak.localhost:${JOBGATE_DEV_PORT:-9999}/realms/jobgate/.well-known/openid-configuration
+      # Where the jobs' files land on the host: /tmp/jobgate in the Slurm container.
+      JOBGATE_DEV_OUTPUT: ${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}
 
 services:
   # Lint, types, docs: needs nothing else.
@@ -43,27 +62,51 @@ services:
 
   # --- backing services -----------------------------------------------------
 
-  # Owns the network namespace the others join; holds the published ports.
+  # Owns the network namespace the others join, its one published port,
+  # and the names.
   net:
     image: docker.io/library/busybox:stable
     command: ["sleep", "infinity"]
     init: true
     ports:
-      - "${DEV_PORT:-7777}:7777"   # jobgate (just dev)
-      - "8080:8080"                # Keycloak
+      - "${JOBGATE_DEV_PORT:-9999}:${JOBGATE_DEV_PORT:-9999}"   # Caddy
+    extra_hosts:
+      - "jobgate.localhost:127.0.0.1"
+      - "keycloak.localhost:127.0.0.1"
+      - "docs.localhost:127.0.0.1"
+
+  # The front door: routes http://<name>.localhost:<port> to the services.
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    network_mode: service:net
+    depends_on: [net]
+    environment:
+      DEV_PORT: ${JOBGATE_DEV_PORT:-9999}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ./caddy/index.html:/srv/index.html:ro,z
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${JOBGATE_DEV_PORT:-9999}/"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
 
   # The identity provider: realm "jobgate" from keycloak/import, with the
-  # clients freva (a caller) and jobgate, and the users jane (role hpc-user)
+  # clients freva (a caller), freva-cli (users' own logins, which freva may
+  # exchange) and jobgate, and the users jane (role hpc-user)
   # and joe (none), password "secret". Admin console: keycloak / secret.
   keycloak:
     image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.8}
     network_mode: service:net
     depends_on: [net]
-    command: ["start-dev", "--import-realm", "--hostname-strict=false"]
+    command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: keycloak
       KC_BOOTSTRAP_ADMIN_PASSWORD: secret
       KC_HEALTH_ENABLED: "true"
+      # Behind Caddy: this is its address everywhere, and the tokens' issuer.
+      KC_HOSTNAME: http://keycloak.localhost:${JOBGATE_DEV_PORT:-9999}
+      KC_PROXY_HEADERS: xforwarded
       JAVA_OPTS_APPEND: "-Djava.net.preferIPv4Stack=true"
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro,z
@@ -90,6 +133,15 @@ services:
     network_mode: service:net
     depends_on: [net]
 
+  # The docs, rebuilt on every change (`just dev`). Runs as you
+  # (DEV_USER, from the justfile): it writes the generated pages.
+  docs:
+    <<: *dev-image
+    network_mode: service:net
+    depends_on: [net]
+    user: ${DEV_USER:-0:0}
+    command: ["just", "docs-serve"]
+
   # --- Slurm ----------------------------------------------------------------
 
   # A one-node Slurm (slurmctld, slurmd, slurmdbd with MariaDB, munge) that
@@ -109,8 +161,13 @@ services:
     network_mode: service:net
     depends_on: [net]
     init: true
+    environment:
+      <<: *dev-addresses
     volumes:
       - ..:/src:z
+      # A folder for the jobs, like /tmp (mode 1777, set by the entrypoint),
+      # that you can read on the host. `just slurm-up` creates it.
+      - ${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}:/tmp/jobgate:z
     healthcheck:
       test: ["CMD", "test", "-f", "/run/slurm/ready"]
       interval: 2s

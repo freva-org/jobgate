@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>jobgate dev stack</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 3rem auto; padding: 0 1rem; color: #1f2328; }
+      code { background: #f0f2f4; padding: 0.1em 0.3em; border-radius: 4px; }
+      li { margin: 0.6rem 0; }
+      .what { color: #59636e; }
+    </style>
+  </head>
+  <body>
+    <h1>jobgate dev stack</h1>
+    <p>Every service behind this one port, by host name. A link that answers
+      <code>502</code> belongs to a service that isn't running.</p>
+    <ul id="services">
+      <li><a data-host="jobgate" href="#">jobgate</a>, its API docs at <a data-host="jobgate" data-path="/api/docs" href="#">/api/docs</a>
+        <div class="what">started by <code>just dev</code>: multi-user, in the Slurm container, submitting for real; <code>just try</code> goes from a login to a finished job</div></li>
+      <li><a data-host="keycloak" href="#">Keycloak</a>, admin <code>keycloak</code> / <code>secret</code>
+        <div class="what">realm <code>jobgate</code>; users <code>jane</code> (role hpc-user) and <code>joe</code>, password <code>secret</code>; clients <code>freva</code> (the caller), <code>freva-cli</code> (users' own logins) and <code>jobgate</code></div></li>
+      <li><a data-host="docs" href="#">Docs, live</a>
+        <div class="what">started by <code>just dev</code> along with jobgate, or alone by <code>just docs-serve</code></div></li>
+    </ul>
+    <script>
+      // The same port as this page: JOBGATE_DEV_PORT decides it.
+      for (const link of document.querySelectorAll("a[data-host]")) {
+        link.href = `${location.protocol}//${link.dataset.host}.localhost:${location.port}${link.dataset.path || "/"}`;
+      }
+    </script>
+  </body>
+</html>

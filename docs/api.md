@@ -22,6 +22,14 @@
 
 ::: jobgate.callers
 
+## Jobs
+
+::: jobgate.jobs
+
+::: jobgate.jobstate
+
+::: jobgate.jobstore
+
 ## Command line
 
 ::: jobgate.cli

@@ -16,11 +16,12 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from litestar.testing import TestClient
 from py_oidc_auth import OIDCAuth
+from reflow.executors.util import CommandResult, ExecutorError
 
 from jobgate.app import create_app
 from jobgate.config import Settings
 from jobgate.db import create_engine
-from jobgate.identity import SystemUser
+from jobgate.identity import SystemUser, lookup_system_user
 from jobgate.oidc import Authenticator
 from jobgate.tokens import sha256
 
@@ -171,11 +172,69 @@ class Clock:
 
 
 @dataclass
+class FakeSlurm:
+    """A Slurm for reflow's ``runner=``: records commands, keeps job states.
+
+    ``states`` maps a job id to what the controller says (``squeue``) and
+    ``accounted`` to what accounting says (``sacct``); a missing entry
+    means "doesn't list it". ``refuse`` makes every command fail with that
+    message, ``refuse_cancel`` only ``scancel``.
+    """
+
+    commands: list[list[str]] = field(default_factory=list)
+    states: dict[str, str] = field(default_factory=dict)
+    accounted: dict[str, str] = field(default_factory=dict)
+    refuse: str = ""
+    refuse_cancel: str = ""
+    next_id: int = 1000
+
+    def __call__(self, cmd: list[str], *, check: bool = True) -> CommandResult:
+        self.commands.append(cmd)
+        program = next(
+            (Path(p).name for p in cmd if Path(p).name in SLURM_COMMANDS), ""
+        )
+        job = cmd[-1]
+        if self.refuse or (program == "scancel" and self.refuse_cancel):
+            return self._fail(cmd, self.refuse or self.refuse_cancel, check)
+        if program == "sbatch":
+            self.next_id += 1
+            job = str(self.next_id)
+            self.states[job] = "PENDING"
+            return self._ok(cmd, job)
+        if program == "scancel":
+            self.states[cmd[-1]] = "CANCELLED"
+            return self._ok(cmd)
+        job = cmd[cmd.index("-j") + 1]
+        table = self.accounted if program == "sacct" else self.states
+        line = f"{job}|{table[job]}" if job in table else ""
+        return self._ok(cmd, line)
+
+    @staticmethod
+    def _ok(cmd: list[str], stdout: str = "") -> CommandResult:
+        return CommandResult(cmd=cmd, stdout=stdout, stderr="", returncode=0)
+
+    @staticmethod
+    def _fail(cmd: list[str], stderr: str, check: bool) -> CommandResult:
+        result = CommandResult(cmd=cmd, stdout="", stderr=stderr, returncode=1)
+        if check:
+            raise ExecutorError(result)
+        return result
+
+    def ran(self, program: str) -> list[list[str]]:
+        """Return the commands that ran *program*."""
+        return [c for c in self.commands if any(Path(p).name == program for p in c)]
+
+
+SLURM_COMMANDS = frozenset({"sbatch", "scancel", "sacct", "squeue"})
+
+
+@dataclass
 class Harness:
     client: TestClient[Any]
     clock: Clock
     exchange: FakeExchange
     users: dict[str, SystemUser]
+    slurm: FakeSlurm
 
     def caller(self, token: str = FREVA_TOKEN) -> dict[str, str]:
         return {"Jobgate-Caller-Token": token}
@@ -200,24 +259,30 @@ def make_app(tmp_path: Path, exchange: FakeExchange) -> Iterator[AppFactory]:
     """Start the app with a fresh SQLite database; settings can be changed."""
     clients: list[TestClient[Any]] = []
 
-    def factory(**overrides: Any) -> Harness:
+    def factory(*, real_scheduler: bool = False, **overrides: Any) -> Harness:
+        """Start an app; *real_scheduler*: the system's Slurm and users."""
         db = tmp_path / f"jobgate-{len(clients)}.db"
         settings = make_settings(database_url=f"sqlite+aiosqlite:///{db}", **overrides)
         auth = Authenticator(settings)
         clock = Clock()
         users: dict[str, SystemUser] = {}
+        slurm = FakeSlurm()
         app = create_app(
             settings,
             engine=create_engine(settings.database_url),
             authenticator=auth,
             clock=clock,
-            system_users=users.get,
+            system_users=lookup_system_user if real_scheduler else users.get,
+            runner=None if real_scheduler else slurm,
+            home=None if real_scheduler else "/home/jobgate",
         )
         client = TestClient(app)
         client.__enter__()
         clients.append(client)
         client.blocking_portal.call(seed, auth.oidc, exchange)
-        return Harness(client=client, clock=clock, exchange=exchange, users=users)
+        return Harness(
+            client=client, clock=clock, exchange=exchange, users=users, slurm=slurm
+        )
 
     yield factory
     for client in clients:

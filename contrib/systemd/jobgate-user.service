@@ -1,0 +1,35 @@
+# jobgate as a systemd *user* service: single-user mode, no root needed.
+#
+# For a service account that submits every job as itself:
+#
+#   install -D -m 0644 jobgate-user.service ~/.config/systemd/user/jobgate.service
+#   jobgate init -o ~/.config/jobgate/jobgate.toml ...
+#   loginctl enable-linger "$USER"      # keep it running after logout (root)
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now jobgate
+#   journalctl --user -u jobgate -f
+#
+# %h is the home directory, %E ~/.config, %S ~/.local/state.
+# https://freva-org.github.io/jobgate/admin/systemd/
+
+[Unit]
+Description=jobgate, HPC job gateway (single-user mode)
+Documentation=https://freva-org.github.io/jobgate/
+
+[Service]
+Type=exec
+# Installed with `pip install --user jobgate` or `uv tool install jobgate`.
+ExecStart=%h/.local/bin/jobgate serve --config %E/jobgate/jobgate.toml
+StateDirectory=jobgate
+WorkingDirectory=%S/jobgate
+Environment=JOBGATE_DATABASE_URL=sqlite+aiosqlite:///%S/jobgate/jobgate.db
+# Secrets: one file per setting, named like its environment variable. The
+# file stays yours (chmod 600); the service reads a private copy.
+LoadCredential=JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET:%E/jobgate/credentials/dkrz-client-secret
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

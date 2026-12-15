@@ -63,6 +63,37 @@ class ApiToken(Base):
     __table_args__ = (Index("ix_api_tokens_owner", "issuer", "subject", "caller"),)
 
 
+class Job(Base):
+    """A job jobgate submitted, and the last state the scheduler reported.
+
+    Owned like a token: by the user (issuer and subject) through a caller.
+    The state is a cache: see `jobgate.jobstate` for when it is refreshed.
+    """
+
+    __tablename__ = "jobs"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    scheduler: Mapped[str] = mapped_column(String(16))
+    scheduler_job_id: Mapped[str] = mapped_column(String(64))
+    username: Mapped[str] = mapped_column(String(32))
+    subject: Mapped[str] = mapped_column(String(255))
+    issuer: Mapped[str] = mapped_column(String(512))
+    provider: Mapped[str] = mapped_column(String(64))
+    caller: Mapped[str] = mapped_column(String(64))
+    job_name: Mapped[str] = mapped_column(String(200))
+    submitted_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    status: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    __table_args__ = (
+        Index("ix_jobs_owner", "issuer", "subject", "caller", "submitted_at"),
+        Index("ix_jobs_scheduler_job", "scheduler", "scheduler_job_id"),
+    )
+
+
 def create_engine(url: str) -> AsyncEngine:
     """Return an async engine for *url*."""
     return create_async_engine(url)
@@ -72,7 +103,9 @@ def alembic_config(url: str) -> Config:
     """Return the Alembic configuration of jobgate's migrations."""
     config = Config()
     config.set_main_option("script_location", "jobgate:migrations")
-    config.set_main_option("sqlalchemy.url", url)
+    # configparser reads "%" as interpolation: percent-encoded characters
+    # in the URL (a password's "%40", say) must be doubled.
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     return config
 
 
