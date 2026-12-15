@@ -36,7 +36,7 @@ ENV PYTHONPATH=/src/src \
     HOME=/tmp
 WORKDIR /src
 
-# --- slurm: the dev image plus slurmctld, slurmd and munge -----------------
+# --- slurm: the dev image plus Slurm, munge and accounting ------------------
 #
 # One container is cluster and submit host at once: jobgate runs in it as the
 # user "jobgate" and submits through sudo, as on a real login node. Debian's
@@ -44,9 +44,10 @@ WORKDIR /src
 FROM dev AS slurm
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      slurmctld slurmd slurm-client munge sudo \
+      slurmctld slurmd slurmdbd slurm-client munge mariadb-server sudo \
  && rm -rf /var/lib/apt/lists/*
 COPY dev-env/slurm/slurm.conf.in /etc/slurm/slurm.conf.in
+COPY dev-env/slurm/slurmdbd.conf /etc/slurm/slurmdbd.conf
 COPY --chmod=0755 dev-env/slurm/setup.sh /usr/local/sbin/slurm-setup
 COPY --chmod=0755 dev-env/slurm/entrypoint.sh /usr/local/sbin/slurm-entrypoint
 RUN slurm-setup

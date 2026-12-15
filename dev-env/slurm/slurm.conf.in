@@ -1,11 +1,12 @@
 # A one-node Slurm for development: slurmctld and slurmd in the same
-# container. The entrypoint fills in @HOST@ and @CPUS@ at start, because the
-# container's hostname is only known then and slurmctld refuses to run on a
-# host that SlurmctldHost does not name.
+# container. The entrypoint fills in @HOST@ and @HARDWARE@ at start: the
+# container's hostname is only known then (slurmctld refuses to run on a host
+# that SlurmctldHost does not name), and the node's sockets, cores and
+# threads must match what slurmd finds (`slurmd -C`), or slurmctld drains it.
 #
 # Nothing here needs cgroups or privileges, so it runs under rootless podman:
-# processes are tracked through /proc, tasks are not confined, nothing is
-# accounted. Not a production configuration.
+# processes are tracked through /proc, tasks are not confined. Not a
+# production configuration.
 ClusterName=jobgate-dev
 SlurmctldHost=@HOST@(127.0.0.1)
 
@@ -26,16 +27,21 @@ ProctrackType=proctrack/linuxproc
 TaskPlugin=task/none
 JobAcctGatherType=jobacct_gather/none
 
-# No slurmdbd, so no sacct: reflow falls back to squeue. Finished jobs stay
-# in squeue for an hour, long enough to see how they ended.
-AccountingStorageType=accounting_storage/none
+# Accounting through slurmdbd (slurmdbd.conf), as on a real cluster: sacct
+# works, and only users with an association (jane, joe, jobgate in account
+# hpc) may submit.
+AccountingStorageType=accounting_storage/slurmdbd
+AccountingStorageHost=localhost
+AccountingStorageEnforce=associations
 JobCompType=jobcomp/none
-MinJobAge=3600
 
+# Schedule every few seconds, not every minute: a job that can't start at
+# submit time (held, --begin, busy node) shouldn't keep tests waiting.
 SchedulerType=sched/backfill
+SchedulerParameters=sched_interval=5,bf_interval=5
 SelectType=select/cons_tres
 SelectTypeParameters=CR_CPU
 ReturnToService=2
 
-NodeName=@HOST@ NodeAddr=127.0.0.1 CPUs=@CPUS@ State=UNKNOWN
+NodeName=@HOST@ NodeAddr=127.0.0.1 @HARDWARE@ State=UNKNOWN
 PartitionName=debug Nodes=ALL Default=YES MaxTime=1:00:00 State=UP

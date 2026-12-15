@@ -83,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: $DC up -d --wait slurm
-      - run: $DC exec -T -u jobgate slurm bash dev-env/slurm/smoke.sh
+      - run: $DC exec -T -u jobgate slurm just test-slurm
       - if: ${{ failure() }}
         run: $DC logs slurm
 

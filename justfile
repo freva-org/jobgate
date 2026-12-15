@@ -25,7 +25,7 @@ set positional-arguments
 compose := env("COMPOSE", "docker compose")
 export PY := env("PY", "3.13")
 export DEPS_HASH := `cat pyproject.toml dev-env/Containerfile | sha256sum | cut -c1-12`
-export SLURM_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/slurm/setup.sh dev-env/slurm/entrypoint.sh dev-env/slurm/slurm.conf.in | sha256sum | cut -c1-12`
+export SLURM_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/slurm/setup.sh dev-env/slurm/entrypoint.sh dev-env/slurm/slurm.conf.in dev-env/slurm/slurmdbd.conf | sha256sum | cut -c1-12`
 versions := "3.11 3.12 3.13 3.14 3.15"
 dc := compose + " -f dev-env/compose.yaml"
 # Every profile, for the recipes that stop, list or remove everything.
@@ -189,10 +189,10 @@ slurm-up: engine
 slurm-shell: slurm-up
     {{ dc }} --profile slurm exec -u jobgate slurm bash
 
-# Submit, cancel and check as jobgate in multi-user mode, through sudo
+# Submit through reflow as jobgate in multi-user mode: tests/test_slurm.py
 [group('slurm')]
-test-slurm: slurm-up
-    {{ dc }} --profile slurm exec -T -u jobgate slurm bash dev-env/slurm/smoke.sh
+test-slurm *args: slurm-up
+    {{ dc }} --profile slurm exec -T -u jobgate slurm just test-slurm "$@"
 
 # --- images -----------------------------------------------------------------
 

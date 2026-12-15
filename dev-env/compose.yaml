@@ -92,8 +92,8 @@ services:
 
   # --- Slurm ----------------------------------------------------------------
 
-  # A one-node Slurm (slurmctld, slurmd, munge; no accounting) that is also
-  # the submit host: the dev image plus Slurm, with the users jobgate (the
+  # A one-node Slurm (slurmctld, slurmd, slurmdbd with MariaDB, munge) that
+  # is also the submit host: the dev image plus Slurm, with the users jobgate (the
   # service), jane and joe, and a sudo rule that lets jobgate run the
   # scheduler commands as jane or joe. jobgate runs here as the user jobgate:
   # `just slurm-shell`. No cgroups, no privileges: runs under rootless podman.

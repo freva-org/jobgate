@@ -41,6 +41,11 @@ serve *args:
 test-keycloak *args:
     JOBGATE_TEST_KEYCLOAK=http://localhost:8080 python -m pytest tests/test_keycloak.py -v "$@"
 
+# Run the tests against the Slurm container, as the user jobgate in it (no pytest cache: the checkout isn't jobgate's)
+[group('services')]
+test-slurm *args:
+    JOBGATE_TEST_SLURM=1 python -m pytest -p no:cacheprovider tests/test_slurm.py -v "$@"
+
 # --- quality ----------------------------------------------------------------
 
 # Check style, import order, formatting, docstrings, security and spelling

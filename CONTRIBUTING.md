@@ -71,22 +71,30 @@ on `localhost`. Publish their ports on `net`.
 
 ## Slurm
 
-`dev-env/slurm/` adds a one-node Slurm (slurmctld, slurmd, munge) in the
-`slurm` profile of compose. The container is cluster and submit host at
+`dev-env/slurm/` adds a one-node Slurm (slurmctld, slurmd, slurmdbd with
+MariaDB, munge) in the `slurm` profile of compose. The container is cluster and submit host at
 once, like a login node: jobgate runs in it as the user `jobgate`, and a sudo
 rule lets that user run `sbatch`, `squeue`, `scancel`, `sacct` and `scontrol`
 as `jane` or `joe` (group `hpc`), and nothing as root.
 
-- No accounting (no slurmdbd): `sacct` has nothing, and reflow falls back to
-  `squeue`. Finished jobs stay in `squeue` for an hour.
+- Accounting is on, as on a real cluster: `sacct` works, and only users with
+  an association in the Slurm account `hpc` (jane, joe, jobgate) may submit.
+  Slurm 23.11 and newer need slurmdbd anyway: without it the scheduler calls
+  every job's account invalid, and jobs that don't start at submit time
+  stay pending.
+- The scheduler runs every 5 seconds instead of every minute.
 - No cgroups, no privileges, so it runs under rootless podman. Jobs run as
   uids 1001 and 1002 inside the container; rootless podman needs subuids for
   that (`/etc/subuid`, on NixOS `users.users.<you>.autoSubUidGidRange`).
 - The Slurm version is whatever Debian ships for the dev image's base.
 
-`just test-slurm` checks the set-up: a job submitted for jane runs as jane
-and completes, joe can't cancel jane's job, and jobgate can't become root.
-CI runs it as the `slurm` job.
+`just test-slurm` runs `tests/test_slurm.py` as the user `jobgate` in the
+container: it submits through reflow, with sudo as the executor's prefix, as
+multi-user mode will. A job for jane runs as jane and completes; failures and
+cancellations are reported as such; a job the scheduler starts later runs;
+joe can't cancel jane's job; and jobgate can't become root. Arguments go to
+pytest (`just test-slurm -k cancel`). Elsewhere these tests are skipped. CI
+runs them as the `slurm` job.
 
 ## Releases
 

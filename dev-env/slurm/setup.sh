@@ -8,7 +8,8 @@
 #   joe      another user, to show that users can't touch each other's jobs
 #
 # The uids are fixed so that files in the mounted checkout show the same
-# owners on every machine.
+# owners on every machine. The entrypoint gives jane, joe and jobgate an
+# association in the Slurm account "hpc"; users without one can't submit.
 set -euo pipefail
 
 groupadd --gid 2000 hpc
@@ -36,3 +37,11 @@ install -d -o munge -g munge -m 0755 /run/munge
 [ -s /etc/munge/munge.key ] || mungekey --create --force
 chown munge:munge /etc/munge/munge.key
 chmod 0400 /etc/munge/munge.key
+
+# slurmdbd refuses a config that others can read.
+chown slurm:slurm /etc/slurm/slurmdbd.conf
+chmod 0600 /etc/slurm/slurmdbd.conf
+
+# MariaDB for slurmdbd: the package usually initialises it already.
+install -d -o mysql -g mysql /run/mysqld
+[ -d /var/lib/mysql/mysql ] || mariadb-install-db --user=mysql --skip-test-db >/dev/null
