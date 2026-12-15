@@ -46,6 +46,26 @@ stored. `jobgate init --help` lists every option: listener and TLS
 database, the default partition and account, the provider and the caller.
 `-o -` prints the file instead.
 
+## Who may read the files
+
+The configuration file and the secret files hold secrets, so `jobgate
+serve`, `migrate` and `config` refuse to read one that others may read:
+
+| Mode | Owner | |
+|---|---|---|
+| `0600`, `0400` | the service's user | read |
+| `0640`, `0440` | root, group the service's | read: the service can read it but not change it |
+| anything others may read, or the group may write | | refused |
+| `0640` | anyone but root | refused |
+
+```text
+jobgate: /etc/jobgate/jobgate.toml: others may read it (mode 0644). It may hold secrets: chmod 600 it, or 640 with root as its owner (--dev skips this check, for development only).
+```
+
+`jobgate init` writes `0600`. Files from systemd's `LoadCredential=` are
+`0400` and the service's. `--dev` skips the check, for development
+checkouts, where git leaves every file readable to all.
+
 ## Three ways to give a setting
 
 The same settings, three ways. Nested settings are dotted in TOML and on

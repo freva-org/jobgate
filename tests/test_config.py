@@ -31,6 +31,7 @@ client_id = "jobgate"
 def config_file(tmp_path: Path) -> Path:
     path = tmp_path / "jobgate.toml"
     path.write_text(TOML)
+    path.chmod(0o600)
     return path
 
 
@@ -133,7 +134,8 @@ def test_refresh_policy() -> None:
 @pytest.mark.parametrize("name", ["jobgate.toml", "jobgate-slurm.toml"])
 def test_dev_configs_load(name: str) -> None:
     path = Path(__file__).parent.parent / "dev-env" / name
-    settings = load_settings(["--config", str(path)])
+    # git keeps no modes: the dev configs are as others may read them.
+    settings = load_settings(["--config", str(path), "--dev"])
     assert settings.callers["freva"].clients == ["freva"]
     if name == "jobgate-slurm.toml":
         assert settings.mode == "multi-user"

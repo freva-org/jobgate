@@ -34,7 +34,7 @@ test *args:
 # Run jobgate alone, single-user, with dev-env/jobgate.toml (no Slurm here)
 [group('services')]
 serve *args:
-    exec python -m jobgate serve --config dev-env/jobgate.toml "$@"
+    exec python -m jobgate serve --dev --config dev-env/jobgate.toml "$@"
 
 # Run the tests against the real Keycloak of compose (`just up` first)
 [group('services')]
@@ -44,7 +44,7 @@ test-keycloak *args:
 # Run jobgate in multi-user mode, as the user jobgate in the Slurm container (what `just dev` starts)
 [group('services')]
 slurm-serve *args:
-    exec python -m jobgate serve --config dev-env/jobgate-slurm.toml "$@"
+    exec python -m jobgate serve --dev --config dev-env/jobgate-slurm.toml "$@"
 
 # Run the tests against the Slurm container, as the user jobgate in it (no pytest cache: the checkout isn't jobgate's)
 [group('services')]

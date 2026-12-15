@@ -145,9 +145,11 @@ SECRET_FILE = "JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET"
 def config_and_secrets(tmp_path: Path) -> tuple[Path, Path]:
     config = tmp_path / "jobgate.toml"
     config.write_text(TOML)
+    config.chmod(0o600)
     secrets = tmp_path / "credentials"
     secrets.mkdir()
     (secrets / SECRET_FILE).write_text("from-a-file\n")
+    (secrets / SECRET_FILE).chmod(0o400)  # as systemd's LoadCredential= leaves it
     return config, secrets
 
 

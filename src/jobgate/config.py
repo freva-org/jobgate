@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import stat
 from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
@@ -428,6 +429,83 @@ def _with_sources(toml: Path | None, secrets: Path | None) -> type[Settings]:
     return FileSettings
 
 
+class UnsafeFileError(Exception):
+    """A config or secrets file that others may read, refused outside dev mode."""
+
+
+#: The flag that lets a config or secrets file others may read through.
+DEV_FLAG = "--dev"
+
+
+def permission_problem(mode: int, owner: int) -> str | None:
+    """Say what is wrong with a secret file's *mode*, or ``None``.
+
+    Such a file may be read and written by its owner alone (``0600`` or
+    stricter), or also read by its group when root owns it (``0640``, e.g.
+    ``root:jobgate``, so the service can read but not change it). Nobody
+    else may read it, and no group may write it.
+
+    Parameters
+    ----------
+    mode : int
+        The permission bits (``stat.S_IMODE``).
+    owner : int
+        The owner's uid.
+    """
+    if mode & 0o002:
+        return "others may write it"
+    if mode & 0o004:
+        return "others may read it"
+    if mode & 0o001:
+        return "others may execute it"
+    if mode & 0o020:
+        return "its group may write it"
+    if mode & 0o040 and owner != 0:
+        return "its group may read it, and its owner isn't root"
+    return None
+
+
+def check_private(path: Path) -> None:
+    """Refuse *path* if anyone but its owner (and root's group) may read it.
+
+    Raises
+    ------
+    UnsafeFileError
+        If `permission_problem` finds one.
+    """
+    info = path.stat()
+    mode = stat.S_IMODE(info.st_mode)
+    problem = permission_problem(mode, info.st_uid)
+    if problem is not None:
+        raise UnsafeFileError(
+            f"{path}: {problem} (mode {mode:04o}). It may hold secrets: "
+            f"chmod 600 it, or 640 with root as its owner ({DEV_FLAG} skips "
+            "this check, for development only)."
+        )
+
+
+def check_secret_files(config: Path | None, secrets: Path | None) -> None:
+    """Refuse the config file, or any file in the secrets directory, others may read.
+
+    Raises
+    ------
+    UnsafeFileError
+        For the first file that `check_private` refuses.
+    """
+    if config is not None:
+        check_private(config)
+    if secrets is not None:
+        for path in sorted(secrets.rglob("*")):
+            if path.is_file():
+                check_private(path)
+
+
+def split_dev_flag(argv: Sequence[str]) -> tuple[bool, list[str]]:
+    """Take ``--dev`` out of *argv*: whether it was there, and the rest."""
+    rest = [arg for arg in argv if arg != DEV_FLAG]
+    return len(rest) != len(argv), rest
+
+
 def split_config_arg(
     argv: Sequence[str], environ: Mapping[str, str]
 ) -> tuple[Path | None, list[str]]:
@@ -489,8 +567,12 @@ def load_settings(
     ------
     FileNotFoundError
         If the TOML file or the secrets directory named does not exist.
+    UnsafeFileError
+        If others may read the TOML file or a file in the secrets
+        directory, and *argv* has no ``--dev``.
 
     """
+    dev, argv = split_dev_flag(argv)
     path, secrets, rest = split_file_args(
         argv, os.environ if environ is None else environ
     )
@@ -498,10 +580,12 @@ def load_settings(
         raise FileNotFoundError(f"config file not found: {path}")
     if secrets is not None and not secrets.is_dir():
         raise FileNotFoundError(f"secrets directory not found: {secrets}")
+    if not dev:
+        check_secret_files(path, secrets)
     cls: type[Settings] = Settings
     if path is not None or secrets is not None:
         cls = _with_sources(path, secrets)
     cli: CliSettingsSource[Settings] = CliSettingsSource(
-        cls, cli_prog_name=f"{prog} [--config FILE] [--secrets-dir DIR]"
+        cls, cli_prog_name=f"{prog} [--config FILE] [--secrets-dir DIR] [--dev]"
     )
     return CliApp.run(cls, cli_args=rest, cli_settings_source=cli)

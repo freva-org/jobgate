@@ -72,6 +72,7 @@ def test_config_masks_secrets(
     config.write_text(
         '[providers.kc]\ndiscovery_url = "https://kc/x"\nclient_id = "jobgate"\n'
     )
+    config.chmod(0o600)
     monkeypatch.setenv("JOBGATE_PROVIDERS__KC__CLIENT_SECRET", "very-secret")
     assert main(["config", "--config", str(config)]) == 0
     out = capsys.readouterr().out

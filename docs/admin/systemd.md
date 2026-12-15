@@ -50,6 +50,7 @@ whether you have root:
     useradd --system --home-dir /var/lib/jobgate --shell /usr/sbin/nologin jobgate
     python3 -m venv /opt/jobgate && /opt/jobgate/bin/pip install jobgate
     /opt/jobgate/bin/jobgate init -o /etc/jobgate/jobgate.toml ...
+    chown root:jobgate /etc/jobgate/jobgate.toml && chmod 0640 /etc/jobgate/jobgate.toml
     install -D -m 0600 /dev/stdin /etc/jobgate/credentials/dkrz-client-secret <<< "$SECRET"
     install -m 0644 jobgate.service /etc/systemd/system/
     systemctl daemon-reload
@@ -57,8 +58,9 @@ whether you have root:
     journalctl -u jobgate -f
     ```
 
-    The configuration file is root's and readable by the service: e.g.
-    `chown root:jobgate /etc/jobgate/jobgate.toml` and mode `0640`.
+    The configuration file is root's and readable by the service, which
+    can't change it (`root:jobgate`, `0640`). jobgate refuses one that
+    others may read: see [who may read the files](configuration.md#who-may-read-the-files).
 
 === "System service, multi-user"
 
@@ -82,6 +84,7 @@ whether you have root:
     python3 -m venv /opt/jobgate && /opt/jobgate/bin/pip install jobgate
     /opt/jobgate/bin/jobgate init -o /etc/jobgate/jobgate.toml \
         --mode multi-user --allowed-group hpc ...
+    chown root:jobgate /etc/jobgate/jobgate.toml && chmod 0640 /etc/jobgate/jobgate.toml
     install -m 0440 contrib/sudoers/jobgate /etc/sudoers.d/jobgate
     visudo -cf /etc/sudoers.d/jobgate
     install -D -m 0600 /dev/stdin /etc/jobgate/credentials/dkrz-client-secret <<< "$SECRET"

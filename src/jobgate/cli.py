@@ -9,7 +9,9 @@
     jobgate caller-token [--name NAME]         make a caller's server token
     jobgate openapi [--output FILE]            write the OpenAPI schema (JSON)
 
-``jobgate serve --help`` lists every setting.
+``jobgate serve --help`` lists every setting. serve, migrate and config
+refuse a configuration or secrets file that others may read; ``--dev`` lets
+it through, for development only.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from . import __version__
-from .config import Settings, load_settings
+from .config import Settings, UnsafeFileError, load_settings
 from .db import create_engine, migrate
 from .init import Choices, check_config, render_config
 from .tokens import new_caller_token
@@ -377,7 +379,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return write_openapi(rest)
     try:
         settings = load_settings(rest, prog=f"jobgate {command}")
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, UnsafeFileError) as exc:
         print(f"jobgate: {exc}", file=sys.stderr)
         return 2
     if command == "serve":
