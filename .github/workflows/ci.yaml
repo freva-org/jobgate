@@ -73,12 +73,26 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: $JUST test
 
+  # A one-node Slurm in a container; jobgate's user submits through sudo.
+  slurm:
+    name: Slurm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DC: docker compose -f dev-env/compose.yaml --profile slurm
+    steps:
+      - uses: actions/checkout@v7
+      - run: $DC up -d --wait slurm
+      - run: $DC exec -T -u jobgate slurm bash dev-env/slurm/smoke.sh
+      - if: ${{ failure() }}
+        run: $DC logs slurm
+
   # The one check to require in the branch protection: passes when every
   # job above did.
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [lint, docs, test]
+    needs: [lint, docs, test, slurm]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

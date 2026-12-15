@@ -5,10 +5,11 @@
 #   just up     the backing services, in the background
 #   just dev    the backing services plus the service, in the foreground
 #   just test   the tests, in a container on Python $PY
+#   just test-slurm   a one-node Slurm, and jobgate submitting to it
 #
 # Plain `docker compose -f dev-env/compose.yaml up -d` (or podman-compose)
 # starts only the backing services: the dev containers sit in the "dev"
-# profile. That is what CI does before running the tests on the runner.
+# profile, Slurm in the "slurm" profile. That is what CI does before running the tests on the runner.
 #
 # Every service joins the network namespace of `net`, so inside any
 # container the services are all on localhost: the same addresses the host,
@@ -24,6 +25,7 @@ x-dev-image: &dev-image
   build:
     context: ..
     dockerfile: dev-env/Containerfile
+    target: dev
     args:
       PY: ${PY:-3.13}
   volumes:
@@ -87,3 +89,30 @@ services:
     <<: *dev-image
     network_mode: service:net
     depends_on: [net]
+
+  # --- Slurm ----------------------------------------------------------------
+
+  # A one-node Slurm (slurmctld, slurmd, munge; no accounting) that is also
+  # the submit host: the dev image plus Slurm, with the users jobgate (the
+  # service), jane and joe, and a sudo rule that lets jobgate run the
+  # scheduler commands as jane or joe. jobgate runs here as the user jobgate:
+  # `just slurm-shell`. No cgroups, no privileges: runs under rootless podman.
+  slurm:
+    profiles: [slurm]
+    image: localhost/jobgate-slurm:py${PY:-3.13}-${SLURM_HASH:-latest}
+    build:
+      context: ..
+      dockerfile: dev-env/Containerfile
+      target: slurm
+      args:
+        PY: ${PY:-3.13}
+    network_mode: service:net
+    depends_on: [net]
+    init: true
+    volumes:
+      - ..:/src:z
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/slurm/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 60

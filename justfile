@@ -4,6 +4,7 @@
 #   just test [ARGS]     the tests in a container on Python $PY
 #   just check           lint, types, docs and tests, as CI runs them
 #   just dev             the backing services plus the service, in the foreground
+#   just test-slurm      a one-node Slurm in a container, and submitting to it
 #
 # Everything but `release` runs in containers, one image per Python version
 # with the dependencies installed into the image's own Python. The checkout
@@ -24,8 +25,11 @@ set positional-arguments
 compose := env("COMPOSE", "docker compose")
 export PY := env("PY", "3.13")
 export DEPS_HASH := `cat pyproject.toml dev-env/Containerfile | sha256sum | cut -c1-12`
+export SLURM_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/slurm/setup.sh dev-env/slurm/entrypoint.sh dev-env/slurm/slurm.conf.in | sha256sum | cut -c1-12`
 versions := "3.11 3.12 3.13 3.14 3.15"
 dc := compose + " -f dev-env/compose.yaml"
+# Every profile, for the recipes that stop, list or remove everything.
+dc_all := dc + " --profile dev --profile slurm"
 engine := if compose =~ "podman" { "podman" } else { "docker" }
 
 # Files the container writes into the checkout (coverage, reports, docs)
@@ -86,17 +90,17 @@ dev: up
 # Stop everything
 [group('stack')]
 down:
-    {{ dc }} --profile dev down
+    {{ dc_all }} down
 
 # Show what is running
 [group('stack')]
 ps:
-    {{ dc }} --profile dev ps
+    {{ dc_all }} ps
 
 # Follow logs, of everything or of some services: just logs net
 [group('stack')]
 logs *services:
-    {{ dc }} --profile dev logs -f "$@"
+    {{ dc_all }} logs -f "$@"
 
 # Open a shell in the dev image, with the backing services on localhost
 [group('stack')]
@@ -170,6 +174,26 @@ docs: engine
 [group('quality')]
 check: checks docs test
 
+# --- slurm ------------------------------------------------------------------
+#
+# A one-node Slurm that is also the submit host (dev-env/slurm/). jobgate runs
+# in it as the user "jobgate"; jane and joe are the users it submits for.
+
+# Start the Slurm container (built on first use) and wait until it takes jobs
+[group('slurm')]
+slurm-up: engine
+    {{ dc }} --profile slurm up -d --wait slurm
+
+# A shell as the user jobgate in the Slurm container: sudo -u jane sbatch ...
+[group('slurm')]
+slurm-shell: slurm-up
+    {{ dc }} --profile slurm exec -u jobgate slurm bash
+
+# Submit, cancel and check as jobgate in multi-user mode, through sudo
+[group('slurm')]
+test-slurm: slurm-up
+    {{ dc }} --profile slurm exec -T -u jobgate slurm bash dev-env/slurm/smoke.sh
+
 # --- images -----------------------------------------------------------------
 
 # Build the dev image for $PY (happens on first use anyway)
@@ -187,8 +211,8 @@ rebuild: engine
 clean:
     #!/usr/bin/env bash
     set -euo pipefail
-    {{ dc }} --profile dev down
-    images=$({{ engine }} images --format '{{{{.Repository}}:{{{{.Tag}}' | grep '^localhost/jobgate-dev:' || true)
+    {{ dc_all }} down
+    images=$({{ engine }} images --format '{{{{.Repository}}:{{{{.Tag}}' | grep -E '^localhost/jobgate-(dev|slurm):' || true)
     [ -z "$images" ] || {{ engine }} rmi $images
     echo "dev images removed; 'just test' builds them again."
 

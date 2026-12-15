@@ -1,5 +1,8 @@
 # Dev image for jobgate: one per Python version, dependencies only.
 #
+# Two stages: `dev` (lint, docs, tests, the service) and `slurm`, the dev
+# image plus a one-node Slurm to submit to (see dev-env/slurm/).
+#
 # The justfile builds it on first use (or with `just build`). The package
 # itself is not installed: the checkout is mounted at /src and imported from
 # /src/src through PYTHONPATH, so edits apply without a rebuild. The image
@@ -7,7 +10,7 @@
 # change gets a fresh image and nothing else does. No virtualenv: the
 # container is the environment.
 ARG PY=3.13
-FROM docker.io/library/python:${PY}-slim
+FROM docker.io/library/python:${PY}-slim AS dev
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -32,3 +35,20 @@ ENV PYTHONPATH=/src/src \
     JUST_WORKING_DIRECTORY=/src \
     HOME=/tmp
 WORKDIR /src
+
+# --- slurm: the dev image plus slurmctld, slurmd and munge -----------------
+#
+# One container is cluster and submit host at once: jobgate runs in it as the
+# user "jobgate" and submits through sudo, as on a real login node. Debian's
+# Slurm packages, whatever version the base image's release ships.
+FROM dev AS slurm
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      slurmctld slurmd slurm-client munge sudo \
+ && rm -rf /var/lib/apt/lists/*
+COPY dev-env/slurm/slurm.conf.in /etc/slurm/slurm.conf.in
+COPY --chmod=0755 dev-env/slurm/setup.sh /usr/local/sbin/slurm-setup
+COPY --chmod=0755 dev-env/slurm/entrypoint.sh /usr/local/sbin/slurm-entrypoint
+RUN slurm-setup
+ENTRYPOINT ["/usr/local/sbin/slurm-entrypoint"]
+CMD ["sleep", "infinity"]

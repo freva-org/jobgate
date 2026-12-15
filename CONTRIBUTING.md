@@ -24,6 +24,8 @@ just up / down       # start or stop the backing services
 just dev             # the backing services plus the service, in the foreground
 just logs [SERVICE]  # follow logs
 just test-keycloak   # token exchange end to end, against the real Keycloak
+just test-slurm      # submit and cancel through sudo, on a one-node Slurm
+just slurm-shell     # a shell as the user jobgate in the Slurm container
 ```
 
 `just dev` runs jobgate with `dev-env/jobgate.toml` against the Keycloak of
@@ -66,6 +68,25 @@ The one required check is `ci-ok`, which passes when every other job did.
 They are in `dev-env/compose.yaml`. Every service shares the network of the
 `net` service, so inside any container, on the host and in CI they are all
 on `localhost`. Publish their ports on `net`.
+
+## Slurm
+
+`dev-env/slurm/` adds a one-node Slurm (slurmctld, slurmd, munge) in the
+`slurm` profile of compose. The container is cluster and submit host at
+once, like a login node: jobgate runs in it as the user `jobgate`, and a sudo
+rule lets that user run `sbatch`, `squeue`, `scancel`, `sacct` and `scontrol`
+as `jane` or `joe` (group `hpc`), and nothing as root.
+
+- No accounting (no slurmdbd): `sacct` has nothing, and reflow falls back to
+  `squeue`. Finished jobs stay in `squeue` for an hour.
+- No cgroups, no privileges, so it runs under rootless podman. Jobs run as
+  uids 1001 and 1002 inside the container; rootless podman needs subuids for
+  that (`/etc/subuid`, on NixOS `users.users.<you>.autoSubUidGidRange`).
+- The Slurm version is whatever Debian ships for the dev image's base.
+
+`just test-slurm` checks the set-up: a job submitted for jane runs as jane
+and completes, joe can't cancel jane's job, and jobgate can't become root.
+CI runs it as the `slurm` job.
 
 ## Releases
 
