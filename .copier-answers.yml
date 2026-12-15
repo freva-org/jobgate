@@ -1,0 +1,19 @@
+# Written by copier; `copier update` reads it. Do not edit by hand.
+_commit: 1920d61
+_src_path: gh:freva-org/python-template
+author_email: freva@dkrz.de
+author_name: DKRZ
+description: Submit, cancel and query workload-manager jobs on behalf of users
+github_org: freva-org
+license: MIT
+package_name: jobgate
+project_name: jobgate
+python_versions:
+- '3.11'
+- '3.12'
+- '3.13'
+- '3.14'
+- '3.15'
+rtd_slug: jobgate
+services: true
+version: 2612.0.0

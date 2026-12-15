@@ -1,0 +1,79 @@
+[build-system]
+requires = ["flit_core>=3.9,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "jobgate"
+dynamic = ["version"]
+description = "Submit, cancel and query workload-manager jobs on behalf of users"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "DKRZ", email = "freva@dkrz.de" }]
+requires-python = ">=3.11"
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+tests = ["pytest", "pytest-cov", "pytest-xdist"]
+lint = ["ruff", "mypy", "codespell"]
+docs = ["zensical", "mkdocstrings-python"]
+# Everything the dev image and CI need; rust-just puts `just` on the PATH.
+dev = ["jobgate[tests,lint,docs]", "rust-just"]
+
+[project.urls]
+Homepage = "https://github.com/freva-org/jobgate"
+Documentation = "https://jobgate.readthedocs.io"
+Issues = "https://github.com/freva-org/jobgate/issues"
+
+[tool.flit.module]
+name = "jobgate"
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear, comprehensions,
+# simplify, bandit (security) and docstrings: one tool for all of them.
+select = ["E", "W", "F", "I", "UP", "B", "C4", "SIM", "S", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+files = ["src"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["jobgate"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+exclude_also = ['if __name__ == "__main__":']
+show_missing = true
+skip_covered = true
+
+[tool.codespell]
+skip = "*.lock,site,.git"

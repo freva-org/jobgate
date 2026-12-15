@@ -1,0 +1,69 @@
+# jobgate development containers.
+#
+# The justfile drives this file; you rarely need it directly.
+#
+#   just up     the backing services, in the background
+#   just dev    the backing services plus the service, in the foreground
+#   just test   the tests, in a container on Python $PY
+#
+# Plain `docker compose -f dev-env/compose.yaml up -d` (or podman-compose)
+# starts only the backing services: the dev containers sit in the "dev"
+# profile. That is what CI does before running the tests on the runner.
+#
+# Every service joins the network namespace of `net`, so inside any
+# container the services are all on localhost: the same addresses the host,
+# the browser and CI use, without any hostname tricks. Publish every port on
+# `net`.
+#
+# Credentials here are throwaway dev values.
+name: jobgate-dev
+
+x-dev-image: &dev-image
+  profiles: [dev]
+  image: localhost/jobgate-dev:py${PY:-3.13}-${DEPS_HASH:-latest}
+  build:
+    context: ..
+    dockerfile: dev-env/Containerfile
+    args:
+      PY: ${PY:-3.13}
+  volumes:
+    - ..:/src:z
+  init: true
+  environment:
+    # The justfile may run the container as your uid, which has no passwd
+    # entry in the image; getpass.getuser() then falls back to $USER.
+    USER: ${USER:-dev}
+
+services:
+  # Lint, types, docs: needs nothing else.
+  tools:
+    <<: *dev-image
+
+  # --- backing services -----------------------------------------------------
+
+  # Owns the network namespace the others join; holds the published ports.
+  net:
+    image: docker.io/library/busybox:stable
+    command: ["sleep", "infinity"]
+    init: true
+    ports:
+      - "${DEV_PORT:-7777}:7777"   # the service of `just dev`
+      # - "8080:8080"              # e.g. Keycloak
+
+  # An example backing service: replace it with yours.
+  #
+  # keycloak:
+  #   image: quay.io/keycloak/keycloak:26.4
+  #   command: ["start-dev"]
+  #   network_mode: service:net
+  #   environment:
+  #     KC_BOOTSTRAP_ADMIN_USERNAME: keycloak
+  #     KC_BOOTSTRAP_ADMIN_PASSWORD: secret
+
+  # --- dev containers -------------------------------------------------------
+
+  # Tests and the service itself, with the backing services on localhost.
+  dev:
+    <<: *dev-image
+    network_mode: service:net
+    depends_on: [net]
