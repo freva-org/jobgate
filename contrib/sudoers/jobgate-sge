@@ -1,0 +1,15 @@
+# /etc/sudoers.d/jobgate: what jobgate may do in multi-user mode, and no
+# more, on Grid Engine. Install with `install -m 0440 jobgate-sge /etc/sudoers.d/jobgate`
+# and check with `visudo -cf /etc/sudoers.d/jobgate`.
+#
+# jobgate runs `sudo -n -u USER -- /usr/bin/qsub ...` (and qdel, qstat, qacct): only these
+# commands, only by absolute path, only as members of the group jobgate's
+# multi_user.allowed_groups names (here: hpc), never as root. Adjust the
+# paths to the settings scheduler.commands, and the group.
+#
+# Works with classic sudo and sudo-rs. If your main sudoers turns requiretty
+# on (old RHEL did), add `Defaults:jobgate !requiretty` (classic sudo only):
+# jobgate has no terminal.
+
+Cmnd_Alias JOBGATE_SCHEDULER = /usr/bin/qsub, /usr/bin/qdel, /usr/bin/qstat, /usr/bin/qacct
+jobgate ALL=(%hpc) NOPASSWD: JOBGATE_SCHEDULER

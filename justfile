@@ -3,7 +3,13 @@
 #   just setup           build the dev image, turn on the git hooks
 #   just test [ARGS]     the tests in a container on Python $PY
 #   just check           lint, types, docs and tests, as CI runs them
-#   just dev             the backing services plus the service, in the foreground
+#   just dev             everything: Keycloak, Slurm, jobgate submitting to it, live docs
+#   just try             from a login to a finished job, while `just dev` runs
+#   just token           a fresh gateway token: JG=$(just token --password secret)
+#   just docs-serve      the docs, live, at http://docs.localhost:9999
+#   just test-slurm      a one-node Slurm in a container, and submitting to it
+#   just test-pbs        the same with a one-node OpenPBS
+#   JOBGATE_DEV_SCHEDULER=pbs just dev   everything, with PBS instead of Slurm
 #
 # Everything but `release` runs in containers, one image per Python version
 # with the dependencies installed into the image's own Python. The checkout
@@ -24,8 +30,14 @@ set positional-arguments
 compose := env("COMPOSE", "docker compose")
 export PY := env("PY", "3.13")
 export DEPS_HASH := `cat pyproject.toml dev-env/Containerfile | sha256sum | cut -c1-12`
+export SLURM_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/cluster/setup.sh | sha256sum | cut -c1-12`
+export PBS_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/cluster/setup.sh | sha256sum | cut -c1-12`
+# The scheduler `just dev` and `just try` use: slurm or pbs.
+scheduler := env("JOBGATE_DEV_SCHEDULER", "slurm")
 versions := "3.11 3.12 3.13 3.14 3.15"
 dc := compose + " -f dev-env/compose.yaml"
+# Every profile, for the recipes that stop, list or remove everything.
+dc_all := dc + " --profile dev --profile slurm --profile pbs"
 engine := if compose =~ "podman" { "podman" } else { "docker" }
 
 # Files the container writes into the checkout (coverage, reports, docs)
@@ -37,6 +49,8 @@ run := dc + " run --rm" + user_flag
 # Lint, types and docs need no backing services; the tests do.
 tools := run + " -T tools just"
 tests := run + " -T dev just"
+# Whom the long-running `docs` container runs as (see as_user).
+export DEV_USER := if as_user == "1" { `id -u` + ":" + `id -g` } else { "0:0" }
 
 [private]
 default:
@@ -78,25 +92,41 @@ hooks-off:
 up: engine
     {{ dc }} up -d --wait
 
-# The backing services plus the service, in the foreground (Ctrl-C stops it)
+# Everything: Keycloak, Slurm (or JOBGATE_DEV_SCHEDULER=pbs), jobgate submitting to it, live docs (Ctrl-C stops the last two)
 [group('stack')]
-dev: up
-    {{ run }} dev just serve
+dev *args: up
+    {{ just_executable() }} --justfile {{ justfile() }} {{ scheduler }}-up
+    DC="{{ dc }}" SCHEDULER="{{ scheduler }}" bash dev-env/dev.sh "$@"
+
+# From a login at Keycloak to a finished job, while `just dev` runs: just try --password secret
+[group('stack')]
+try *args: engine
+    {{ run }} dev python dev-env/try-jobgate.py "$@"
+
+# A fresh gateway token, alone on stdout, while `just dev` runs: JG=$(just token --password secret)
+[group('stack')]
+token *args: engine
+    {{ run }} -T dev python dev-env/try-jobgate.py --token-only "$@"
+
+# jobgate alone, single-user, without Slurm: submitting fails (502); not with `just dev`, same port
+[group('stack')]
+serve *args: up
+    {{ run }} dev just serve "$@"
 
 # Stop everything
 [group('stack')]
 down:
-    {{ dc }} --profile dev down
+    {{ dc_all }} down
 
 # Show what is running
 [group('stack')]
 ps:
-    {{ dc }} --profile dev ps
+    {{ dc_all }} ps
 
 # Follow logs, of everything or of some services: just logs net
 [group('stack')]
 logs *services:
-    {{ dc }} --profile dev logs -f "$@"
+    {{ dc_all }} logs -f "$@"
 
 # Open a shell in the dev image, with the backing services on localhost
 [group('stack')]
@@ -109,6 +139,11 @@ shell: engine up
 [group('tests')]
 test *args: engine up
     {{ tests }} test "$@"
+
+# Run the tests against the real Keycloak: token exchange end to end
+[group('tests')]
+test-keycloak *args: engine up
+    {{ tests }} test-keycloak "$@"
 
 # Run the tests on every supported Python version, then list what failed
 [group('tests')]
@@ -161,9 +196,68 @@ checks: engine
 docs: engine
     {{ tools }} docs
 
+# The docs, rebuilt on every change, at http://docs.localhost:<port> (Ctrl-C stops it)
+[group('quality')]
+docs-serve: up
+    {{ run }} dev just docs-serve
+
 # Lint, types, docs and tests, as CI runs them
 [group('quality')]
 check: checks docs test
+
+# --- slurm ------------------------------------------------------------------
+#
+# A one-node Slurm that is also the submit host: freva-service-config's
+# freva-dev-slurm plus jobgate (dev-env/Containerfile, dev-env/cluster/).
+# jobgate runs in it as the user "jobgate"; jane and joe are the users it
+# submits for.
+
+# Start the Slurm container (built on first use) and wait until it takes jobs
+[group('slurm')]
+slurm-up: engine
+    mkdir -p "${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}"
+    {{ dc }} --profile slurm up -d --wait slurm
+
+# jobgate in multi-user mode in the Slurm container, without the docs (what `just dev` runs; not with it)
+[group('slurm')]
+slurm-serve *args: up slurm-up
+    {{ dc }} --profile slurm exec -u jobgate slurm just slurm-serve "$@"
+
+# A shell as the user jobgate in the Slurm container: sudo -u jane sbatch ...
+[group('slurm')]
+slurm-shell: slurm-up
+    {{ dc }} --profile slurm exec -u jobgate slurm bash
+
+# Submit through reflow as jobgate in multi-user mode: tests/test_slurm.py
+[group('slurm')]
+test-slurm *args: slurm-up
+    {{ dc }} --profile slurm exec -T -u jobgate slurm just test-slurm "$@"
+
+# --- pbs --------------------------------------------------------------------
+#
+# A one-node OpenPBS that is also the submit host (freva-dev-pbs plus jobgate),
+# like the Slurm container: jobgate runs in it as "jobgate", for jane and joe.
+
+# Start the PBS container (built on first use) and wait until it takes jobs
+[group('pbs')]
+pbs-up: engine
+    mkdir -p "${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}"
+    {{ dc }} --profile pbs up -d --wait pbs
+
+# jobgate in multi-user mode in the PBS container, without the docs (not with `just dev`)
+[group('pbs')]
+pbs-serve *args: up pbs-up
+    {{ dc }} --profile pbs exec -u jobgate pbs just pbs-serve "$@"
+
+# A shell as the user jobgate in the PBS container: sudo -u jane qsub ...
+[group('pbs')]
+pbs-shell: pbs-up
+    {{ dc }} --profile pbs exec -u jobgate pbs bash
+
+# The jobs API on PBS, as jobgate in multi-user mode: tests/test_pbs.py
+[group('pbs')]
+test-pbs *args: pbs-up
+    {{ dc }} --profile pbs exec -T -u jobgate pbs just test-pbs "$@"
 
 # --- images -----------------------------------------------------------------
 
@@ -182,8 +276,8 @@ rebuild: engine
 clean:
     #!/usr/bin/env bash
     set -euo pipefail
-    {{ dc }} --profile dev down
-    images=$({{ engine }} images --format '{{{{.Repository}}:{{{{.Tag}}' | grep '^localhost/jobgate-dev:' || true)
+    {{ dc_all }} down
+    images=$({{ engine }} images --format '{{{{.Repository}}:{{{{.Tag}}' | grep -E '^localhost/jobgate-(dev|slurm|pbs):' || true)
     [ -z "$images" ] || {{ engine }} rmi $images
     echo "dev images removed; 'just test' builds them again."
 

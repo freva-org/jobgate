@@ -3,7 +3,15 @@
 Submit, cancel and query workload-manager jobs on behalf of users
 
 [![CI](https://github.com/freva-org/jobgate/actions/workflows/ci.yaml/badge.svg)](https://github.com/freva-org/jobgate/actions/workflows/ci.yaml)
-[![Docs](https://readthedocs.org/projects/jobgate/badge/?version=latest)](https://jobgate.readthedocs.io)
+[![Docs](https://github.com/freva-org/jobgate/actions/workflows/docs.yaml/badge.svg)](https://freva-org.github.io/jobgate/)
+
+A service on an HPC submit host: callers such as freva-rest ask it to run
+jobs for their users, and it runs them as the user (through sudo) or under
+its own account. Who a user is, only a trusted identity provider says:
+callers send the user's token, jobgate exchanges it at the provider (RFC
+8693) and hands out its own gateway token, bound to the user and the caller.
+
+**Status:** gateway tokens work; submitting and managing jobs comes next.
 
 ## Install
 

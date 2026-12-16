@@ -73,12 +73,57 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: $JUST test
 
+  # A one-node Slurm in a container; jobgate's user submits through sudo.
+  slurm:
+    name: Slurm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DC: docker compose -f dev-env/compose.yaml --profile slurm
+    steps:
+      - uses: actions/checkout@v7
+      - run: $DC up -d --wait slurm
+      - run: $DC exec -T -u jobgate slurm just test-slurm
+      - if: ${{ failure() }}
+        run: $DC logs slurm
+
+  # A one-node OpenPBS in a container (freva-dev-pbs); the jobs API on it.
+  pbs:
+    name: PBS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DC: docker compose -f dev-env/compose.yaml --profile pbs
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir -p /tmp/jobgate
+      - run: $DC up -d --wait pbs
+      - run: $DC exec -T -u jobgate pbs just test-pbs
+      - if: ${{ failure() }}
+        run: $DC logs pbs
+
+  # The systemd units and the sudoers rules in contrib/.
+  contrib:
+    name: systemd units and sudoers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # `systemd-analyze verify` wants the programs the units start; visudo
+      # wants root, so the check runs as root, with root's ~/.local/bin.
+      - run: |
+          sudo useradd --system --no-create-home jobgate
+          sudo install -d /opt/jobgate/bin /root/.local/bin
+          sudo ln -s /bin/true /opt/jobgate/bin/jobgate
+          sudo ln -s /bin/true /root/.local/bin/jobgate
+      - run: sudo env XDG_RUNTIME_DIR="$(mktemp -d)" contrib/check.sh
+
   # The one check to require in the branch protection: passes when every
   # job above did.
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [lint, docs, test]
+    needs: [lint, docs, test, slurm, pbs, contrib]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

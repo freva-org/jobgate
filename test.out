@@ -1,0 +1,350 @@
+=== Python 3.11
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /src
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, Faker-40.69.0, anyio-4.16.0, platformdirs-4.15.1, xdist-3.9.0
+created: 14/14 workers
+14 workers [330 items]
+
+........................................................................ [ 21%]
+.F...................................................................... [ 43%]
+.......................................................................s [ 65%]
+.s..s..................ss.s.s.........s............s......s..........s.. [ 87%]
+ssss.ss.sssss.s..............s..........s.                               [100%]
+=================================== FAILURES ===================================
+___________________________ test_lookup_system_user ____________________________
+[gw10] linux -- Python 3.11.18 /usr/local/bin/python
+
+    def test_lookup_system_user() -> None:
+>       me = pwd.getpwuid(os.getuid())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'getpwuid(): uid not found: 1000'
+
+tests/test_identity.py:97: KeyError
+--------------------- generated xml file: /src/report.xml ----------------------
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.18-final-0 _______________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+src/jobgate/__main__.py          2      2      0      0     0%   3-5
+src/jobgate/app.py             146      1     14      1    99%   63, 462->464
+src/jobgate/config.py          273      0     86      1    99%   447->449
+src/jobgate/db.py               72      1      8      1    98%   38
+src/jobgate/identity.py         71     11     20      0    86%   130-140
+src/jobgate/oidc.py             39      2     12      2    92%   83, 95
+src/jobgate/settingsdoc.py     136      2     60      2    98%   65, 112
+------------------------------------------------------------------------
+TOTAL                         1549     19    348      7    99%
+
+13 files skipped due to complete coverage.
+Coverage HTML written to dir coverage_report
+Coverage XML written to file coverage.xml
+Required test coverage of 80.0% reached. Total coverage: 98.52%
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_keycloak.py:84: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:109: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:77: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:100: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:112: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:124: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:130: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:70: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:105: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:83: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_slurm.py:101: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:93: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:109: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:127: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:116: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:137: set JOBGATE_TEST_SLURM
+SKIPPED [3] tests/test_slurm.py:150: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:227: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:234: set JOBGATE_TEST_SLURM
+SKIPPED [2] tests/test_slurm.py:246: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_pbs.py:98: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_slurm.py:219: set JOBGATE_TEST_SLURM
+FAILED tests/test_identity.py::test_lookup_system_user - KeyError: 'getpwuid(...
+================== 1 failed, 304 passed, 25 skipped in 19.41s ==================
+=== Python 3.12
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /src
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, Faker-40.69.0, anyio-4.16.0, platformdirs-4.15.1, xdist-3.9.0
+created: 14/14 workers
+14 workers [330 items]
+
+.............................................................F.......... [ 21%]
+........................................................................ [ 43%]
+......................................................................s. [ 65%]
+.s..................s.s.sssss................s....................ss.ss. [ 87%]
+sssss.ssss....................s......s....                               [100%]
+=================================== FAILURES ===================================
+___________________________ test_lookup_system_user ____________________________
+[gw7] linux -- Python 3.12.16 /usr/local/bin/python
+
+    def test_lookup_system_user() -> None:
+>       me = pwd.getpwuid(os.getuid())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'getpwuid(): uid not found: 1000'
+
+tests/test_identity.py:97: KeyError
+--------------------- generated xml file: /src/report.xml ----------------------
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.16-final-0 _______________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+src/jobgate/__main__.py          2      2      0      0     0%   3-5
+src/jobgate/app.py             146      1     14      1    99%   63, 462->464
+src/jobgate/config.py          273      0     86      1    99%   447->449
+src/jobgate/db.py               72      1      8      1    98%   38
+src/jobgate/identity.py         71     11     20      0    86%   130-140
+src/jobgate/oidc.py             39      2     12      2    92%   83, 95
+src/jobgate/settingsdoc.py     136      2     60      2    98%   65, 112
+------------------------------------------------------------------------
+TOTAL                         1549     19    348      7    99%
+
+13 files skipped due to complete coverage.
+Coverage HTML written to dir coverage_report
+Coverage XML written to file coverage.xml
+Required test coverage of 80.0% reached. Total coverage: 98.52%
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_keycloak.py:77: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:109: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:83: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:105: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:112: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:124: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:84: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:130: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:100: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:70: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_slurm.py:93: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:109: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:116: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:127: set JOBGATE_TEST_SLURM
+SKIPPED [3] tests/test_slurm.py:150: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:137: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:101: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:219: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:227: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:234: set JOBGATE_TEST_SLURM
+SKIPPED [2] tests/test_slurm.py:246: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_pbs.py:98: set JOBGATE_TEST_PBS
+FAILED tests/test_identity.py::test_lookup_system_user - KeyError: 'getpwuid(...
+================== 1 failed, 304 passed, 25 skipped in 29.79s ==================
+=== Python 3.13
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /src
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, Faker-40.69.0, anyio-4.16.0, platformdirs-4.15.1, xdist-3.9.0
+created: 14/14 workers
+14 workers [330 items]
+
+................................................................F....... [ 21%]
+........................................................................ [ 43%]
+........................................................................ [ 65%]
+ss....................ssssss.s..s..............................s...ss.ss [ 87%]
+s.sssss.s....s......................s.s...                               [100%]
+=================================== FAILURES ===================================
+___________________________ test_lookup_system_user ____________________________
+[gw8] linux -- Python 3.13.18 /usr/local/bin/python
+
+    def test_lookup_system_user() -> None:
+>       me = pwd.getpwuid(os.getuid())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'getpwuid(): uid not found: 1000'
+
+tests/test_identity.py:97: KeyError
+--------------------- generated xml file: /src/report.xml ----------------------
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.18-final-0 _______________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+src/jobgate/__main__.py          2      2      0      0     0%   3-5
+src/jobgate/app.py             146      1     14      1    99%   63, 462->464
+src/jobgate/config.py          273      0     86      1    99%   447->449
+src/jobgate/db.py               72      1      8      1    98%   38
+src/jobgate/identity.py         71     11     20      0    86%   130-140
+src/jobgate/oidc.py             39      2     12      2    92%   83, 95
+src/jobgate/settingsdoc.py     136      2     60      2    98%   65, 112
+------------------------------------------------------------------------
+TOTAL                         1549     19    348      7    99%
+
+13 files skipped due to complete coverage.
+Coverage HTML written to dir coverage_report
+Coverage XML written to file coverage.xml
+Required test coverage of 80.0% reached. Total coverage: 98.52%
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_keycloak.py:100: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:109: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:83: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:77: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:98: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:84: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:105: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:124: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:130: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:70: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_slurm.py:93: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:101: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:116: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:109: set JOBGATE_TEST_SLURM
+SKIPPED [3] tests/test_slurm.py:150: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:137: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:127: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:234: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:227: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:219: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_pbs.py:112: set JOBGATE_TEST_PBS
+SKIPPED [2] tests/test_slurm.py:246: set JOBGATE_TEST_SLURM
+FAILED tests/test_identity.py::test_lookup_system_user - KeyError: 'getpwuid(...
+================== 1 failed, 304 passed, 25 skipped in 28.02s ==================
+=== Python 3.14
+============================= test session starts ==============================
+platform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0
+rootdir: /src
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, Faker-40.69.0, anyio-4.16.0, platformdirs-4.15.1, xdist-3.9.0
+created: 14/14 workers
+14 workers [330 items]
+
+.............................................................F.......... [ 21%]
+........................................................................ [ 43%]
+........................................................................ [ 65%]
+.......ss..........s.ssss..............s...s.........s.s......s.s..ss.ss [ 87%]
+ssss.s.s.ss...............................                               [100%]
+=================================== FAILURES ===================================
+___________________________ test_lookup_system_user ____________________________
+[gw8] linux -- Python 3.14.11 /usr/local/bin/python
+
+    def test_lookup_system_user() -> None:
+>       me = pwd.getpwuid(os.getuid())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'getpwuid(): uid not found: 1000'
+
+tests/test_identity.py:97: KeyError
+--------------------- generated xml file: /src/report.xml ----------------------
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.14.11-final-0 _______________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+src/jobgate/__main__.py          2      2      0      0     0%   3-5
+src/jobgate/app.py             146      1     14      1    99%   63, 462->464
+src/jobgate/config.py          273      0     86      1    99%   447->449
+src/jobgate/db.py               72      1      8      1    98%   38
+src/jobgate/identity.py         71     11     20      0    86%   130-140
+src/jobgate/oidc.py             39      2     12      2    92%   83, 95
+src/jobgate/settingsdoc.py     136      2     60      2    98%   65, 112
+------------------------------------------------------------------------
+TOTAL                         1549     19    348      7    99%
+
+13 files skipped due to complete coverage.
+Coverage HTML written to dir coverage_report
+Coverage XML written to file coverage.xml
+Required test coverage of 80.0% reached. Total coverage: 98.52%
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_keycloak.py:109: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:77: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:83: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:98: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:105: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:124: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:130: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:84: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:100: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:112: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_keycloak.py:70: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_slurm.py:93: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:127: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:137: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:101: set JOBGATE_TEST_SLURM
+SKIPPED [3] tests/test_slurm.py:150: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:116: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:109: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:227: set JOBGATE_TEST_SLURM
+SKIPPED [2] tests/test_slurm.py:246: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:234: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:219: set JOBGATE_TEST_SLURM
+FAILED tests/test_identity.py::test_lookup_system_user - KeyError: 'getpwuid(...
+================== 1 failed, 304 passed, 25 skipped in 28.01s ==================
+=== Python 3.15
+============================= test session starts ==============================
+platform linux -- Python 3.15.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /src
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, Faker-40.69.0, anyio-4.16.0, platformdirs-4.15.1, xdist-3.9.0
+created: 14/14 workers
+14 workers [330 items]
+
+...................................................................F.... [ 21%]
+........................................................................ [ 43%]
+...................................................................ss..s [ 65%]
+s................sssssss.....................................ss..ssss..s [ 87%]
+sssss.s.......................s...........                               [100%]
+=================================== FAILURES ===================================
+___________________________ test_lookup_system_user ____________________________
+[gw6] linux -- Python 3.15.3 /usr/local/bin/python
+
+    def test_lookup_system_user() -> None:
+>       me = pwd.getpwuid(os.getuid())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'getpwuid(): uid not found: 1000'
+
+tests/test_identity.py:97: KeyError
+--------------------- generated xml file: /src/report.xml ----------------------
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.15.3-final-0 ________________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+src/jobgate/__main__.py          2      2      0      0     0%   3-5
+src/jobgate/app.py             146      1     14      1    99%   63, 462->464
+src/jobgate/config.py          273      0     86      1    99%   447->449
+src/jobgate/db.py               72      1      8      1    98%   38
+src/jobgate/identity.py         71     11     20      0    86%   130-140
+src/jobgate/oidc.py             39      2     12      2    92%   83, 95
+src/jobgate/settingsdoc.py     136      2     60      2    98%   65, 112
+------------------------------------------------------------------------
+TOTAL                         1549     19    348      7    99%
+
+13 files skipped due to complete coverage.
+Coverage HTML written to dir coverage_report
+Coverage XML written to file coverage.xml
+Required test coverage of 80.0% reached. Total coverage: 98.52%
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_keycloak.py:77: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:84: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:100: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:109: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_keycloak.py:70: set JOBGATE_TEST_KEYCLOAK
+SKIPPED [1] tests/test_pbs.py:83: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:98: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:105: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:124: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:112: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_pbs.py:130: set JOBGATE_TEST_PBS
+SKIPPED [1] tests/test_slurm.py:93: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:101: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:116: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:109: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:127: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:137: set JOBGATE_TEST_SLURM
+SKIPPED [3] tests/test_slurm.py:150: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:219: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:227: set JOBGATE_TEST_SLURM
+SKIPPED [2] tests/test_slurm.py:246: set JOBGATE_TEST_SLURM
+SKIPPED [1] tests/test_slurm.py:234: set JOBGATE_TEST_SLURM
+FAILED tests/test_identity.py::test_lookup_system_user - KeyError: 'getpwuid(...
+================== 1 failed, 304 passed, 25 skipped in 28.27s ==================

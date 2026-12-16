@@ -1,0 +1,47 @@
+# jobgate's settings for `just dev` (and `just slurm-serve`): multi-user
+# mode, inside the Slurm container, as the user jobgate. Throwaway
+# development values. `just try` runs the flow below with py-oidc-auth-client.
+#
+# It sits behind the dev stack's Caddy, at
+# http://jobgate.localhost:9999 (the port is JOBGATE_DEV_PORT; the serve
+# recipes set public_url and the discovery URL to match). jane may submit
+# (Keycloak role hpc-user, and in the group hpc in the container); joe has
+# no role and gets no token.
+#
+#   TOKEN=$(curl -s -d grant_type=password -d client_id=freva \
+#     -d client_secret=freva-secret -d username=jane -d password=secret \
+#     http://keycloak.localhost:9999/realms/jobgate/protocol/openid-connect/token | jq -r .access_token)
+#   JG=$(curl -s -X POST http://jobgate.localhost:9999/api/v1/tokens \
+#     -H "Jobgate-Caller-Token: jgc_dev-freva" -H "Authorization: Bearer $TOKEN" \
+#     -H "Content-Type: application/json" -d '{}' | jq -r .token)
+#   curl -s -X POST http://jobgate.localhost:9999/api/v1/jobs \
+#     -H "Jobgate-Caller-Token: jgc_dev-freva" -H "Authorization: Bearer $JG" \
+#     -H "Content-Type: application/json" \
+#     -d '{"command": ["hostname"], "workdir": "/tmp/jobgate", "mem": "100M"}'
+#   curl -s http://jobgate.localhost:9999/api/v1/jobs \
+#     -H "Jobgate-Caller-Token: jgc_dev-freva" -H "Authorization: Bearer $JG"
+
+host = "127.0.0.1"         # Caddy, in the same network namespace, forwards
+port = 7777
+public_url = "http://jobgate.localhost:9999"
+# jobgate's home in the container: the checkout isn't jobgate's to write.
+database_url = "sqlite+aiosqlite:////var/lib/jobgate/jobgate-dev.db"
+log_level = "debug"
+mode = "multi-user"
+job_refresh_seconds = 5
+
+[multi_user]
+allowed_groups = ["hpc"]
+
+[scheduler]
+allowed_submit_options = ["begin", "qos"]
+
+[callers.freva]
+token_sha256 = ["2cbecf88c90a3235b79d1efd96d2b6ddfa7515e3e5e960fdf7dce5163ccdc42b"]
+clients = ["freva"]
+
+[providers.dev]
+discovery_url = "http://keycloak.localhost:9999/realms/jobgate/.well-known/openid-configuration"
+client_id = "jobgate"
+client_secret = "jobgate-secret"
+required_claims = { "realm_access.roles" = ["hpc-user"] }

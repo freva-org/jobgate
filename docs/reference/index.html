@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>jobgate API reference</title>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>body { margin: 0; padding: 0 }</style>
+  </head>
+  <body>
+    <!-- The same page jobgate serves at /api/docs, for the schema written by
+         `jobgate openapi` (`just docs` does that). -->
+    <noscript>The API reference needs JavaScript.</noscript>
+    <script id="api-reference" data-url="openapi.json"></script>
+    <script>
+      document.getElementById("api-reference").dataset.configuration =
+        JSON.stringify({defaultHttpClient: {targetKey: "shell", clientKey: "curl"}});
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1" crossorigin></script>
+  </body>
+</html>

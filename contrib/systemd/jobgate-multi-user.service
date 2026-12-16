@@ -1,0 +1,66 @@
+# jobgate as a system service, multi-user mode: jobs run as each user,
+# through `sudo -n -u USER -- sbatch ...` (or qsub, bsub, ...). Hardened as
+# far as sudo allows.
+#
+# sudo is setuid root, so this unit must leave out what blocks it:
+# NoNewPrivileges, RestrictSUIDSGID, an empty CapabilityBoundingSet,
+# PrivateUsers, and syscall filters against @privileged. The sudoers rule
+# is what limits jobgate (see the docs); everything else is sandboxed.
+#
+#   useradd --system --home-dir /var/lib/jobgate --shell /usr/sbin/nologin jobgate
+#   python3 -m venv /opt/jobgate && /opt/jobgate/bin/pip install jobgate
+#   /opt/jobgate/bin/jobgate init -o /etc/jobgate/jobgate.toml \
+#       --mode multi-user --allowed-group hpc ...
+#   install -m 0440 jobgate.sudoers /etc/sudoers.d/jobgate   # see the docs
+#   install -m 0600 dkrz-client-secret /etc/jobgate/credentials/
+#   install -m 0644 jobgate-multi-user.service /etc/systemd/system/jobgate.service
+#   systemctl daemon-reload && systemctl enable --now jobgate
+#
+# https://freva-org.github.io/jobgate/admin/systemd/
+
+[Unit]
+Description=jobgate, HPC job gateway (multi-user mode)
+Documentation=https://freva-org.github.io/jobgate/
+Wants=network-online.target
+After=network-online.target munge.service sssd.service
+
+[Service]
+Type=exec
+User=jobgate
+Group=jobgate
+ExecStart=/opt/jobgate/bin/jobgate serve --config /etc/jobgate/jobgate.toml
+StateDirectory=jobgate
+WorkingDirectory=/var/lib/jobgate
+Environment=JOBGATE_DATABASE_URL=sqlite+aiosqlite:////var/lib/jobgate/jobgate.db
+LoadCredential=JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET:/etc/jobgate/credentials/dkrz-client-secret
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+# --- sandbox, as far as sudo allows -----------------------------------------
+ProtectSystem=strict
+# sudo keeps its timestamps here (the "-": fine if they don't exist).
+ReadWritePaths=-/run/sudo -/var/lib/sudo -/var/db/sudo
+# Jobs run in the users' directories; the submit command, run as the user,
+# may need to read them. Read-only is enough: the job itself runs on a compute node.
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RemoveIPC=yes
+DevicePolicy=closed
+# The network, the munge socket, and sudo's audit and PAM messages.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -21,18 +21,36 @@ classifiers = [
     "Programming Language :: Python :: 3.15",
     "Typing :: Typed",
 ]
-dependencies = []
+dependencies = [
+    "alembic>=1.13",
+    "anyio>=4",
+    "litestar>=2.25",
+    "msgspec>=0.18",
+    "py-oidc-auth>=2612.3.0",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.10",
+    "reflow-hpc>=2612.2.0",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "aiosqlite>=0.20",
+    "uvicorn[standard]>=0.30",
+]
 
 [project.optional-dependencies]
-tests = ["pytest", "pytest-cov", "pytest-xdist"]
+# Postgres in production (asyncpg driver).
+postgres = ["asyncpg>=0.29"]
+# py-oidc-auth-client: tests/test_keycloak.py and dev-env/try-jobgate.py.
+tests = ["pytest", "pytest-cov", "pytest-xdist", "anyio", "httpx", "py-oidc-auth-client>=2611.0.0"]
 lint = ["ruff", "mypy", "codespell"]
 docs = ["zensical", "mkdocstrings-python"]
 # Everything the dev image and CI need; rust-just puts `just` on the PATH.
 dev = ["jobgate[tests,lint,docs]", "rust-just"]
 
+[project.scripts]
+jobgate = "jobgate.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/freva-org/jobgate"
-Documentation = "https://jobgate.readthedocs.io"
+Documentation = "https://freva-org.github.io/jobgate/"
 Issues = "https://github.com/freva-org/jobgate/issues"
 
 [tool.flit.module]
@@ -51,9 +69,12 @@ select = ["E", "W", "F", "I", "UP", "B", "C4", "SIM", "S", "D"]
 convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "D"]
+# Tests use assert, fake tokens and 0.0.0.0 on purpose; the Slurm tests run
+# Slurm's commands (by name, from PATH) and their jobs in /tmp.
+"tests/**" = ["S101", "S104", "S105", "S106", "S107", "S108", "S603", "S607", "D"]
 
 [tool.mypy]
+plugins = ["pydantic.mypy"]
 python_version = "3.11"
 strict = true
 warn_unreachable = true
@@ -68,6 +89,8 @@ addopts = "-ra --strict-markers"
 [tool.coverage.run]
 source = ["jobgate"]
 branch = true
+# Alembic loads the migrations itself; tests/test_db.py runs them.
+omit = ["*/jobgate/migrations/*"]
 
 [tool.coverage.report]
 fail_under = 80

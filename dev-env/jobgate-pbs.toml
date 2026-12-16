@@ -1,0 +1,36 @@
+# jobgate's settings for `JOBGATE_DEV_SCHEDULER=pbs just dev` (and `just
+# pbs-serve`): multi-user mode, inside the PBS container, as the user
+# jobgate. Throwaway development values. Like jobgate-slurm.toml, with PBS.
+#
+# It sits behind the dev stack's Caddy, at http://jobgate.localhost:9999
+# (the port is JOBGATE_DEV_PORT; the serve recipes set public_url and the
+# discovery URL to match). jane may submit; joe has no role and gets no
+# token.
+# `just try` runs the whole way, from a login to a finished job.
+
+host = "127.0.0.1"         # Caddy, in the same network namespace, forwards
+port = 7777
+public_url = "http://jobgate.localhost:9999"
+# jobgate's home in the container: the checkout isn't jobgate's to write.
+database_url = "sqlite+aiosqlite:////var/lib/jobgate/jobgate-dev.db"
+log_level = "debug"
+mode = "multi-user"
+job_refresh_seconds = 5
+
+[multi_user]
+allowed_groups = ["hpc"]
+
+[scheduler]
+type = "pbs"               # qsub, qdel, qstat in /opt/pbs/bin
+queue = "workq"
+allowed_submit_options = ["p", "P"]   # qsub -p (priority), -P (project)
+
+[callers.freva]
+token_sha256 = ["2cbecf88c90a3235b79d1efd96d2b6ddfa7515e3e5e960fdf7dce5163ccdc42b"]
+clients = ["freva"]
+
+[providers.dev]
+discovery_url = "http://keycloak.localhost:9999/realms/jobgate/.well-known/openid-configuration"
+client_id = "jobgate"
+client_secret = "jobgate-secret"
+required_claims = { "realm_access.roles" = ["hpc-user"] }

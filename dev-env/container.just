@@ -11,6 +11,13 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set positional-arguments
 
+# The dev configs say port 9999; the front door's port is the developer's
+# choice (JOBGATE_DEV_PORT), so the dev gateways get their addresses here.
+# Only `jobgate serve` sees them: set on the containers, they would also
+# reach every Settings() in the tests.
+port := env("JOBGATE_DEV_PORT", "9999")
+addresses := "JOBGATE_PUBLIC_URL=http://jobgate.localhost:" + port + " JOBGATE_PROVIDERS__DEV__DISCOVERY_URL=http://keycloak.localhost:" + port + "/realms/jobgate/.well-known/openid-configuration"
+
 [private]
 default:
     @just --justfile {{ justfile() }} --working-directory "$PWD" --list
@@ -31,10 +38,35 @@ test *args:
 
 # --- services ---------------------------------------------------------------
 
-# Run the service (what `just dev` starts on the host)
+# Run jobgate alone, single-user, with dev-env/jobgate.toml (no Slurm here)
 [group('services')]
-serve:
-    exec python -m jobgate
+serve *args:
+    exec env {{ addresses }} python -m jobgate serve --dev --config dev-env/jobgate.toml "$@"
+
+# Run the tests against the real Keycloak of compose (`just up` first)
+[group('services')]
+test-keycloak *args:
+    JOBGATE_TEST_KEYCLOAK=http://keycloak.localhost:${JOBGATE_DEV_PORT:-9999} python -m pytest tests/test_keycloak.py -v "$@"
+
+# Run jobgate in multi-user mode, as the user jobgate in the Slurm container (what `just dev` starts)
+[group('services')]
+slurm-serve *args:
+    exec env {{ addresses }} python -m jobgate serve --dev --config dev-env/jobgate-slurm.toml "$@"
+
+# Run jobgate in multi-user mode, as the user jobgate in the PBS container
+[group('services')]
+pbs-serve *args:
+    exec env {{ addresses }} python -m jobgate serve --dev --config dev-env/jobgate-pbs.toml "$@"
+
+# Run the PBS end-to-end tests, as the user jobgate in the PBS container
+[group('services')]
+test-pbs *args:
+    JOBGATE_TEST_PBS=1 python -m pytest -p no:cacheprovider tests/test_pbs.py -v "$@"
+
+# Run the tests against the Slurm container, as the user jobgate in it (no pytest cache: the checkout isn't jobgate's)
+[group('services')]
+test-slurm *args:
+    JOBGATE_TEST_SLURM=1 python -m pytest -p no:cacheprovider tests/test_slurm.py -v "$@"
 
 # --- quality ----------------------------------------------------------------
 
@@ -70,7 +102,16 @@ spell *files:
 types:
     python -m mypy
 
+# Serve the docs, rebuilt on every change, at http://docs.localhost:<port> (the `docs` container of `just dev`)
+[group('quality')]
+docs-serve *args:
+    python -m jobgate openapi --output docs/reference/openapi.json
+    python -m jobgate.settingsdoc docs/admin/settings.md
+    exec zensical serve --dev-addr 127.0.0.1:8000 --external-origin http://docs.localhost:${JOBGATE_DEV_PORT:-9999} "$@"
+
 # Spell-check and build the docs into site/ (warnings fail the build)
 [group('quality')]
 docs: spell
+    python -m jobgate openapi --output docs/reference/openapi.json
+    python -m jobgate.settingsdoc docs/admin/settings.md
     zensical build --strict --clean
