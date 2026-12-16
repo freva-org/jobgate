@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -58,6 +59,35 @@ class Issuer:
         return pyjwt.encode(
             payload, signer.key, algorithm="RS256", headers={"kid": signer.kid}
         )
+
+
+def jobgate_variables(environ: dict[str, str] | os._Environ[str]) -> list[str]:
+    """The variables in *environ* that jobgate's settings would read.
+
+    Those named ``JOBGATE_`` (in any case, as pydantic-settings matches
+    them) and ``CREDENTIALS_DIRECTORY``. ``JOBGATE_TEST_*`` only switch
+    test modules on, at import, and are left alone.
+    """
+    return [
+        name
+        for name in environ
+        if (
+            name.upper().startswith("JOBGATE_")
+            and not name.upper().startswith("JOBGATE_TEST_")
+        )
+        or name == "CREDENTIALS_DIRECTORY"
+    ]
+
+
+@pytest.fixture(autouse=True)
+def _no_settings_from_outside(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the settings of whoever runs the tests out of them.
+
+    A developer's shell, a container or a CI runner may set jobgate
+    variables; a test that needs one sets it with ``monkeypatch``.
+    """
+    for name in jobgate_variables(os.environ):
+        monkeypatch.delenv(name)
 
 
 KC = Issuer("kc")  # Keycloak: exchanges

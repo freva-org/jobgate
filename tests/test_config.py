@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
+import re
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import make_settings
+from conftest import jobgate_variables, make_settings
 from pydantic import ValidationError
 
 from jobgate.config import load_settings, split_config_arg
@@ -144,3 +146,42 @@ def test_dev_configs_load(name: str) -> None:
     if name == "jobgate-slurm.toml":
         assert settings.mode == "multi-user"
         assert settings.scheduler.allowed_submit_options == ["begin", "qos"]
+
+
+# --- the tests' own environment ----------------------------------------------
+
+DEV_COMPOSE = Path(__file__).parent.parent / "dev-env" / "compose.yaml"
+
+
+def test_settings_from_the_environment_dont_reach_the_tests() -> None:
+    """Whatever the shell or container running pytest sets, tests start clean.
+
+    The dev containers once set half a provider, and every test failed.
+    """
+    assert jobgate_variables(os.environ) == []
+
+
+def test_which_variables_are_kept_out() -> None:
+    environ = {
+        "JOBGATE_PROVIDERS__DEV__DISCOVERY_URL": "x",
+        "jobgate_mode": "x",
+        "CREDENTIALS_DIRECTORY": "x",
+        "JOBGATE_TEST_SLURM": "1",
+        "PATH": "/usr/bin",
+    }
+    assert jobgate_variables(environ) == [
+        "JOBGATE_PROVIDERS__DEV__DISCOVERY_URL",
+        "jobgate_mode",
+        "CREDENTIALS_DIRECTORY",
+    ]
+
+
+def test_dev_containers_set_no_settings() -> None:
+    """Only the serve recipes give the dev gateways their settings.
+
+    On a container they would reach the tests run in it (`just test`).
+    """
+    setting = re.compile(r"^\s+(JOBGATE_\w+)\s*:", re.MULTILINE)
+    found = setting.findall(DEV_COMPOSE.read_text(encoding="utf-8"))
+    assert found, "the pattern no longer finds the dev variables"
+    assert [name for name in found if not name.startswith("JOBGATE_DEV_")] == []

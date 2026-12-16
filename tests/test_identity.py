@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import os
+import grp
 import pwd
 from typing import Any
 
@@ -94,7 +94,12 @@ def test_system_user_refused(user: SystemUser | None) -> None:
 
 
 def test_lookup_system_user() -> None:
-    me = pwd.getpwuid(os.getuid())
-    found = lookup_system_user(me.pw_name)
-    assert found is not None and found.uid == me.pw_uid and found.groups
+    """root, not whoever runs the tests: the dev containers run as your uid,
+    which has no passwd entry there.
+    """
+    root = pwd.getpwnam("root")
+    found = lookup_system_user("root")
+    assert found is not None
+    assert (found.uid, found.home) == (0, root.pw_dir)
+    assert grp.getgrgid(root.pw_gid).gr_name in found.groups
     assert lookup_system_user("no-such-user-jobgate") is None

@@ -11,6 +11,13 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set positional-arguments
 
+# The dev configs say port 9999; the front door's port is the developer's
+# choice (JOBGATE_DEV_PORT), so the dev gateways get their addresses here.
+# Only `jobgate serve` sees them: set on the containers, they would also
+# reach every Settings() in the tests.
+port := env("JOBGATE_DEV_PORT", "9999")
+addresses := "JOBGATE_PUBLIC_URL=http://jobgate.localhost:" + port + " JOBGATE_PROVIDERS__DEV__DISCOVERY_URL=http://keycloak.localhost:" + port + "/realms/jobgate/.well-known/openid-configuration"
+
 [private]
 default:
     @just --justfile {{ justfile() }} --working-directory "$PWD" --list
@@ -34,7 +41,7 @@ test *args:
 # Run jobgate alone, single-user, with dev-env/jobgate.toml (no Slurm here)
 [group('services')]
 serve *args:
-    exec python -m jobgate serve --dev --config dev-env/jobgate.toml "$@"
+    exec env {{ addresses }} python -m jobgate serve --dev --config dev-env/jobgate.toml "$@"
 
 # Run the tests against the real Keycloak of compose (`just up` first)
 [group('services')]
@@ -44,12 +51,12 @@ test-keycloak *args:
 # Run jobgate in multi-user mode, as the user jobgate in the Slurm container (what `just dev` starts)
 [group('services')]
 slurm-serve *args:
-    exec python -m jobgate serve --dev --config dev-env/jobgate-slurm.toml "$@"
+    exec env {{ addresses }} python -m jobgate serve --dev --config dev-env/jobgate-slurm.toml "$@"
 
 # Run jobgate in multi-user mode, as the user jobgate in the PBS container
 [group('services')]
 pbs-serve *args:
-    exec python -m jobgate serve --dev --config dev-env/jobgate-pbs.toml "$@"
+    exec env {{ addresses }} python -m jobgate serve --dev --config dev-env/jobgate-pbs.toml "$@"
 
 # Run the PBS end-to-end tests, as the user jobgate in the PBS container
 [group('services')]

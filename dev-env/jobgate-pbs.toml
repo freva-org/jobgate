@@ -3,8 +3,9 @@
 # jobgate. Throwaway development values. Like jobgate-slurm.toml, with PBS.
 #
 # It sits behind the dev stack's Caddy, at http://jobgate.localhost:9999
-# (the port is JOBGATE_DEV_PORT; compose sets public_url and the discovery
-# URL to match). jane may submit; joe has no role and gets no token.
+# (the port is JOBGATE_DEV_PORT; the serve recipes set public_url and the
+# discovery URL to match). jane may submit; joe has no role and gets no
+# token.
 # `just try` runs the whole way, from a login to a finished job.
 
 host = "127.0.0.1"         # Caddy, in the same network namespace, forwards

@@ -124,7 +124,7 @@ def test_schema_is_deterministic() -> None:
 
 
 def test_schema_ignores_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The dev containers set half a provider: the schema mustn't care."""
+    """A half-set provider or an invalid mode in the environment: no matter."""
     expected = openapi_document()
     monkeypatch.setenv(
         "JOBGATE_PROVIDERS__DEV__DISCOVERY_URL",

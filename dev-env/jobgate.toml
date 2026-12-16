@@ -8,8 +8,8 @@
 #   jgc_dev-freva
 #
 # (only its SHA-256 is below). jobgate sits behind the dev stack's Caddy, at
-# http://jobgate.localhost:9999 (the port is JOBGATE_DEV_PORT; compose sets
-# public_url and the discovery URL to match). Try it, or open /api/docs:
+# http://jobgate.localhost:9999 (the port is JOBGATE_DEV_PORT; the serve
+# recipes set public_url and the discovery URL to match). Try it, or open /api/docs:
 #
 #   TOKEN=$(curl -s -d grant_type=password -d client_id=freva \
 #     -d client_secret=freva-secret -d username=jane -d password=secret \

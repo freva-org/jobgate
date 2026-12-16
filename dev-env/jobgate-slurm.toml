@@ -3,10 +3,10 @@
 # development values. `just try` runs the flow below with py-oidc-auth-client.
 #
 # It sits behind the dev stack's Caddy, at
-# http://jobgate.localhost:9999 (the port is JOBGATE_DEV_PORT; compose sets
-# public_url and the discovery URL to match). jane may submit (Keycloak
-# role hpc-user, and in the group hpc in the container); joe has no role
-# and gets no token.
+# http://jobgate.localhost:9999 (the port is JOBGATE_DEV_PORT; the serve
+# recipes set public_url and the discovery URL to match). jane may submit
+# (Keycloak role hpc-user, and in the group hpc in the container); joe has
+# no role and gets no token.
 #
 #   TOKEN=$(curl -s -d grant_type=password -d client_id=freva \
 #     -d client_secret=freva-secret -d username=jane -d password=secret \

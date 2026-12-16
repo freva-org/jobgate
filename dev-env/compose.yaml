@@ -48,11 +48,11 @@ x-dev-image: &dev-image
     # entry in the image; getpass.getuser() then falls back to $USER.
     USER: ${USER:-dev}
     <<: &dev-addresses
-      # The front door's port is the developer's choice: the addresses
-      # in the dev configs follow it.
+      # The front door's port is the developer's choice: the serve recipes
+      # in container.just point the gateway's addresses at it. No jobgate
+      # setting (JOBGATE_<SETTING>) belongs here: every Settings() in the
+      # tests would read it.
       JOBGATE_DEV_PORT: ${JOBGATE_DEV_PORT:-9999}
-      JOBGATE_PUBLIC_URL: http://jobgate.localhost:${JOBGATE_DEV_PORT:-9999}
-      JOBGATE_PROVIDERS__DEV__DISCOVERY_URL: http://keycloak.localhost:${JOBGATE_DEV_PORT:-9999}/realms/jobgate/.well-known/openid-configuration
       # Where the jobs' files land on the host: /tmp/jobgate in the Slurm container.
       JOBGATE_DEV_OUTPUT: ${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}
 
