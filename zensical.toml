@@ -28,6 +28,8 @@ nav = [
 ]
 
 [project.theme]
+# Adds <link rel="alternate"> to llms.txt and llms-full.txt in every page.
+custom_dir = "overrides"
 features = [
   "content.code.copy",
   "content.tabs.link",

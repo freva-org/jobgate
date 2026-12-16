@@ -12,12 +12,15 @@ import pytest
 from conftest import jobgate_variables, make_settings
 from pydantic import ValidationError
 
-from jobgate.config import load_settings, split_config_arg
+from jobgate.config import DevOnlyError, load_settings, protected_env, split_config_arg
 
 DIGEST = "a" * 64
 TOML = f"""
 port = 9000
 host = "10.0.0.1"
+
+[programs.freva-client]
+path = "/opt/freva/bin/freva-client"
 
 [callers.freva]
 token_sha256 = ["{DIGEST}"]
@@ -109,11 +112,98 @@ def test_issuer_from_discovery_url(config_file: Path) -> None:
         ),
         ({"port": 0}, "port"),
         ({"surprise": 1}, "surprise"),
+        ({"programs": {"x": {"path": "bin/x"}}}, "absolute path"),
+        (
+            {
+                "programs": {},
+                "callers": {"a": {"token_sha256": [DIGEST], "clients": ["x"]}},
+            },
+            r"freva-client not in \[programs\]",
+        ),
+        (
+            {
+                "programs": {},
+                "callers": {
+                    "a": {"token_sha256": [DIGEST], "clients": ["x"], "programs": []}
+                },
+                "job_environment": {"LANG": "C"},
+            },
+            "job_environment needs PATH",
+        ),
+        ({"job_environment": {"PATH": "/bin", "1X": "y"}}, "no environment variable"),
+        ({"job_unset_environment": ["A B"]}, "no environment variable"),
     ],
 )
 def test_invalid(overrides: dict[str, Any], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         make_settings(**overrides)
+
+
+def caller(**values: Any) -> dict[str, Any]:
+    """A caller ``a`` with *values*, for `make_settings`."""
+    return {"a": {"token_sha256": [DIGEST], "clients": ["x"], **values}}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "PATH",
+        "path",
+        "LD_PRELOAD",
+        "PYTHONPATH",
+        "BASH_ENV",
+        "BASH_FUNC_x%%",
+        "SLURM_JOB_ID",
+        "PBS_O_WORKDIR",
+        "TMPDIR",
+        "NODE_OPTIONS",
+    ],
+)
+def test_callers_may_never_set_what_decides_what_runs(name: str) -> None:
+    assert protected_env(name)
+    if name.isidentifier():
+        with pytest.raises(ValidationError, match="may never set"):
+            make_settings(callers=caller(programs=[], environment=[name]))
+
+
+def test_callers_may_not_change_the_fixed_environment() -> None:
+    with pytest.raises(ValidationError, match="set by job_environment"):
+        make_settings(
+            callers=caller(programs=[], environment=["LANG"]),
+            job_environment={"PATH": "/bin", "LANG": "C.UTF-8"},
+        )
+
+
+def test_callers_may_set_their_own_variables() -> None:
+    settings = make_settings(callers=caller(programs=[], environment=["RUN_TOKEN"]))
+    assert settings.callers["a"].environment == ["RUN_TOKEN"]
+    assert not protected_env("FREVA_RUN_TOKEN")
+
+
+def test_by_default_callers_run_freva_client() -> None:
+    settings = make_settings(
+        callers=caller(), programs={"freva-client": {"path": "/x/freva-client"}}
+    )
+    assert settings.callers["a"].programs == ["freva-client"]
+    assert settings.callers["a"].environment == []
+    assert "PYTHONPATH" in settings.job_unset_environment
+
+
+def test_any_command_only_with_dev(tmp_path: Path) -> None:
+    path = tmp_path / "jobgate.toml"
+    path.write_text(
+        TOML.replace(
+            'clients = ["freva"]', 'clients = ["freva"]\nallow_any_command = true'
+        )
+    )
+    path.chmod(0o600)
+    with pytest.raises(DevOnlyError, match="allow_any_command"):
+        load_settings(["--config", str(path)])
+    assert (
+        load_settings(["--config", str(path), "--dev"])
+        .callers["freva"]
+        .allow_any_command
+    )
 
 
 def test_entra_without_exchange_needs_no_client() -> None:

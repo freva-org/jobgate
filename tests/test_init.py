@@ -69,6 +69,22 @@ def test_init_writes_a_private_file(
     assert settings.callers["freva"].clients == ["freva-web"]
     assert settings.callers["freva"].token_sha256 == [sha256(token)]
     assert token not in out.read_text()
+    # A caller runs freva-client by default, so init defines it.
+    program = settings.programs["freva-client"]
+    assert program.path.endswith("/freva-client") and program.args_prefix == ["plugin"]
+
+
+def test_init_caller_variables_and_freva_client(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    argv = ["init", "-o", "-", "--caller", "freva", "--caller-env", "FREVA_RUN_TOKEN"]
+    assert main([*argv, "--freva-client", "/opt/freva/bin/freva-client"]) == 0
+    values = tomllib.loads(capsys.readouterr().out)
+    assert values["callers"]["freva"]["environment"] == ["FREVA_RUN_TOKEN"]
+    assert values["programs"]["freva-client"] == {
+        "path": "/opt/freva/bin/freva-client",
+        "args_prefix": ["plugin"],
+    }
 
 
 def test_init_never_overwrites_unasked(

@@ -176,6 +176,39 @@ How long to keep asking about a job that ended before the scheduler's accounting
 | Environment | `JOBGATE_JOB_REASON_WAIT_SECONDS` |
 | Command line | `--job-reason-wait-seconds` |
 
+### `job_environment`
+
+Variables every job gets, whatever it inherits from the submitting process or the user's shell, and that no request can change.
+
+| | |
+|---|---|
+| Type | table of string |
+| Default | `{ "PATH" = "/usr/local/bin:/usr/bin:/bin" }` |
+| Environment | `JOBGATE_JOB_ENVIRONMENT` |
+| Command line | `--job-environment` |
+
+### `job_unset_environment`
+
+Variables every job leaves out of what it inherits: by default those that make a program load other code than its own (`LD_PRELOAD`, `PYTHONPATH`, ...). The scheduler's own (`SLURM_*`, ...) stay.
+
+| | |
+|---|---|
+| Type | list of string |
+| Default | `["LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "PYTHONINSPECT", "BASH_ENV", "ENV", "PERL5LIB", "PERL5OPT"]` |
+| Environment | `JOBGATE_JOB_UNSET_ENVIRONMENT` |
+| Command line | `--job-unset-environment` |
+
+### `audit_retention_days`
+
+Delete audit entries older than this many days; unset: keep them.
+
+| | |
+|---|---|
+| Type | integer | none |
+| Default | unset |
+| Environment | `JOBGATE_AUDIT_RETENTION_DAYS` |
+| Command line | `--audit-retention-days` |
+
 ### `log_level`
 
 Log level.
@@ -301,6 +334,31 @@ Scheduler commands jobgate runs at the same time, at most.
 | Environment | `JOBGATE_SCHEDULER__MAX_PARALLEL_QUERIES` |
 | Command line | `--scheduler.max-parallel-queries` |
 
+## `[programs.<name>]`
+
+On the command line, `--programs` takes the
+whole table as JSON.
+
+### `programs.<name>.path`
+
+Its absolute path, on the nodes the jobs run on. Requests name the program, never a path: nothing earlier in a user's `PATH` can stand in for it.
+
+| | |
+|---|---|
+| Type | string |
+| Default | required |
+| Environment | `JOBGATE_PROGRAMS__<NAME>__PATH` |
+
+### `programs.<name>.args_prefix`
+
+What its arguments must start with, e.g. `["plugin"]`: then `freva-client plugin ...` may run, `freva-client databrowser ...` not.
+
+| | |
+|---|---|
+| Type | list of string |
+| Default | `[]` |
+| Environment | `JOBGATE_PROGRAMS__<NAME>__ARGS_PREFIX` |
+
 ## `[callers.<name>]`
 
 On the command line, `--callers` takes the
@@ -335,6 +393,36 @@ Live gateway tokens one user may hold through this caller.
 | Type | integer |
 | Default | `20` |
 | Environment | `JOBGATE_CALLERS__<NAME>__MAX_TOKENS_PER_USER` |
+
+### `callers.<name>.programs`
+
+The programs (names in `[programs]`) this caller may run as jobs.
+
+| | |
+|---|---|
+| Type | list of string |
+| Default | `["freva-client"]` |
+| Environment | `JOBGATE_CALLERS__<NAME>__PROGRAMS` |
+
+### `callers.<name>.environment`
+
+Environment variables this caller's requests may set for a job, e.g. `["FREVA_RUN_TOKEN"]` for a token the job sends its output with. Never one that decides what runs (`PATH`, `LD_*`, `PYTHON*`, ...), nor the scheduler's own, nor one of `job_environment`.
+
+| | |
+|---|---|
+| Type | list of string |
+| Default | `[]` |
+| Environment | `JOBGATE_CALLERS__<NAME>__ENVIRONMENT` |
+
+### `callers.<name>.allow_any_command`
+
+Let requests run any program, by absolute path, not only `programs`. Development only: `jobgate serve` refuses it without `--dev`.
+
+| | |
+|---|---|
+| Type | boolean |
+| Default | `false` |
+| Environment | `JOBGATE_CALLERS__<NAME>__ALLOW_ANY_COMMAND` |
 
 ## `[providers.<name>]`
 

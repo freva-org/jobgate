@@ -2,7 +2,7 @@
   "info": {
     "title": "jobgate",
     "version": "2612.0.0",
-    "description": "\njobgate submits, queries and cancels jobs on an HPC scheduler (Slurm) on\nbehalf of users, for services such as Freva. It never reads a job's output:\njobs write it to files on the cluster.\n\n## Credentials\n\nEvery request under `/api` carries two:\n\n- **`Jobgate-Caller-Token`**: the server token of the calling service, given to\n  it by the gateway's operators. It says *which service* is asking.\n- **`Authorization: Bearer ...`**: *which user* it is for. To make a gateway\n  token, the user's access token from the identity provider; for everything\n  else, that gateway token (`jg_...`).\n\n## Submitting a job, step by step\n\n1. **Get a gateway token** for the user, once per session:\n   `POST /api/v1/tokens` with the caller token and the user's access token.\n   The answer's `token` is shown only once; keep it with the session.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/tokens \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $USER_TOKEN\" \\\n     -H \"Content-Type: application/json\" -d '{\"label\": \"web session\"}'\n   ```\n\n2. **Submit**: `POST /api/v1/jobs` with the caller token and the gateway\n   token. Only `command` is required; it runs without a shell.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/jobs \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $JG_TOKEN\" \\\n     -H \"Content-Type: application/json\" \\\n     -d '{\"command\": [\"python\", \"plugin.py\", \"--year\", \"2020\"],\n          \"name\": \"freva-plugin\", \"cpus\": 4, \"mem\": \"8G\", \"time\": \"02:00:00\",\n          \"queue\": \"compute\", \"workdir\": \"/work/ab1234/run-01\",\n          \"output\": \"logs/%j.out\"}'\n   ```\n\n   The answer is the job, with jobgate's `id`.\n\n3. **Follow it**: `GET /api/v1/jobs/{id}` until `final` is true; `status`\n   and `reason` say how it ended. Poll as often as you like: jobgate asks the\n   scheduler at most every few seconds and answers from its database in\n   between.\n\n4. **Cancel**, if needed: `DELETE /api/v1/jobs/{id}`.\n\nWhat a gateway offers (scheduler, queues, scheduler options, mode) is at\n`GET /.well-known/jobgate`.\n\n## Errors\n\nEvery error answers with a JSON body whose `detail` says what is wrong. A\nrequest that doesn't fit the schema gets 400, with `extra` naming the field.\n"
+    "description": "\njobgate submits, queries and cancels jobs on an HPC scheduler (Slurm) on\nbehalf of users, for services such as Freva. It never reads a job's output:\njobs write it to files on the cluster.\n\n## Credentials\n\nEvery request under `/api` carries two:\n\n- **`Jobgate-Caller-Token`**: the server token of the calling service, given to\n  it by the gateway's operators. It says *which service* is asking.\n- **`Authorization: Bearer ...`**: *which user* it is for. To make a gateway\n  token, the user's access token from the identity provider; for everything\n  else, that gateway token (`jg_...`).\n\n## Submitting a job, step by step\n\n1. **Get a gateway token** for the user, once per session:\n   `POST /api/v1/tokens` with the caller token and the user's access token.\n   The answer's `token` is shown only once; keep it with the session.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/tokens \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $USER_TOKEN\" \\\n     -H \"Content-Type: application/json\" -d '{\"label\": \"web session\"}'\n   ```\n\n2. **Submit**: `POST /api/v1/jobs` with the caller token and the gateway\n   token. Only `program` is required: one of those the gateway lets the\n   caller run, by name. Its arguments run without a shell.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/jobs \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $JG_TOKEN\" \\\n     -H \"Content-Type: application/json\" \\\n     -d '{\"program\": \"freva-client\", \"args\": [\"plugin\", \"run\", \"pca\"],\n          \"environment\": {\"FREVA_RUN_TOKEN\": \"frt_...\"},\n          \"name\": \"freva-plugin\", \"cpus\": 4, \"mem\": \"8G\", \"time\": \"02:00:00\",\n          \"queue\": \"compute\", \"workdir\": \"/work/ab1234/run-01\",\n          \"output\": \"logs/%j.out\"}'\n   ```\n\n   The answer is the job, with jobgate's `id`.\n\n3. **Follow it**: `GET /api/v1/jobs/{id}` until `final` is true; `status`\n   and `reason` say how it ended. Poll as often as you like: jobgate asks the\n   scheduler at most every few seconds and answers from its database in\n   between.\n\n4. **Cancel**, if needed: `DELETE /api/v1/jobs/{id}`.\n\nWhat a gateway offers (scheduler, queues, scheduler options, mode) is at\n`GET /.well-known/jobgate`.\n\n## Errors\n\nEvery error answers with a JSON body whose `detail` says what is wrong. A\nrequest that doesn't fit the schema gets 400, with `extra` naming the field.\n"
   },
   "openapi": "3.1.0",
   "servers": [
@@ -380,7 +380,7 @@
           "Jobs"
         ],
         "summary": "Submit a job",
-        "description": "Submit a job for the user of the gateway token.\n\nOnly ``command`` is required; everything else has a default. The answer\nis the job, with jobgate's ``id`` to follow it by.",
+        "description": "Submit a job for the user of the gateway token.\n\nOnly ``program`` is required; everything else has a default. The answer\nis the job, with jobgate's ``id`` to follow it by.",
         "operationId": "ApiV1JobsSubmitJob",
         "requestBody": {
           "content": {
@@ -821,20 +821,43 @@
       },
       "JobRequest": {
         "properties": {
-          "command": {
+          "program": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[^\\x00\\n]*$",
+            "description": "The program to run, by its name in the gateway's configuration, from those this caller may run (by default only ``freva-client``). The gateway runs it by its configured absolute path, never by one in the request.",
+            "examples": [
+              "freva-client"
+            ]
+          },
+          "args": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "minItems": 1,
-            "description": "The program and its arguments. Run as given, without a shell: no pipes, redirections or variables. For those, run a script.",
+            "maxItems": 1024,
+            "description": "The program's arguments. Passed as given, without a shell: no pipes, redirections or variables. The gateway may require them to start a certain way (e.g. ``plugin``).",
             "examples": [
               [
-                "python",
-                "/work/ab1234/plugin.py",
+                "plugin",
+                "run",
+                "pca",
                 "--year",
                 "2020"
               ]
+            ]
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "description": "Variables to set for the job, from those the gateway lets this caller set (e.g. a token the job reports with). Never ``PATH`` or anything else that decides what runs. The value ends up in the scheduler's record of the job: use short-lived, narrow tokens.",
+            "examples": [
+              {
+                "FREVA_RUN_TOKEN": "frt_..."
+              }
             ]
           },
           "name": {
@@ -964,7 +987,7 @@
         },
         "type": "object",
         "required": [
-          "command"
+          "program"
         ],
         "title": "JobRequest"
       },

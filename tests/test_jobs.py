@@ -10,7 +10,13 @@ import pytest
 from conftest import make_settings
 from reflow.executors.util import CommandResult, ExecutorError
 
-from jobgate.jobs import _scheduler_failed, executor_for, resources_for
+from jobgate.jobs import (
+    ENV,
+    _scheduler_failed,
+    command_for,
+    executor_for,
+    resources_for,
+)
 from jobgate.models import JobRequest
 
 HOME = "/home/jane"
@@ -18,7 +24,10 @@ HOME = "/home/jane"
 
 def decode(**body: Any) -> JobRequest:
     """Decode a request body as the app does, schema checks included."""
-    return msgspec.convert({"command": ["true"], **body}, JobRequest)
+    return msgspec.convert(
+        {"program": "freva-client", "args": ["plugin", "run", "pca"], **body},
+        JobRequest,
+    )
 
 
 # --- the schema ---------------------------------------------------------------------
@@ -39,7 +48,12 @@ def test_memory_formats(mem: str) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        {"command": ["echo", "a\0b"]},
+        {"args": ["plugin", "a\0b"]},
+        {"program": ""},
+        {"program": "a\nb"},
+        {"command": ["true"]},  # the old field
+        {"environment": {"1BAD": "x"}},
+        {"environment": {"GOOD": "a\0b"}},
         {"time": "1:2:3:4"},
         {"mem": "0G"},
         {"output": "a\nb"},
@@ -178,7 +192,7 @@ def test_each_scheduler_submits_with_its_own_command(
     scheduler: str, first: str
 ) -> None:
     settings = make_settings(scheduler={"type": scheduler, "queue": "compute"})
-    request = decode(command=["model"], mem="8G", time="1-00:00:00", queue="compute")
+    request = decode(mem="8G", time="1-00:00:00", queue="compute")
     command = executor_for(settings, "jane").build_submit(
         resources_for(request, settings, home=HOME), ["model"]
     )
@@ -228,3 +242,111 @@ def test_scheduler_failures_say_what_happened() -> None:
         ExecutorError(CommandResult(cmd=[], stdout="", stderr="", returncode=3))
     )
     assert "exit 3" in silent.detail
+
+
+# --- what a job runs --------------------------------------------------------------
+
+UNSET = [arg for name in make_settings().job_unset_environment for arg in ("-u", name)]
+
+
+def test_command_runs_the_configured_program_with_a_fixed_path() -> None:
+    command = command_for(decode(), make_settings(), "freva")
+    assert command == [
+        ENV,
+        *UNSET,
+        "PATH=/usr/local/bin:/usr/bin:/bin",
+        "/opt/freva/bin/freva-client",
+        "plugin",
+        "run",
+        "pca",
+    ]
+
+
+def test_command_sets_the_variables_the_caller_may_set() -> None:
+    request = decode(environment={"FREVA_RUN_TOKEN": "frt_x y"})
+    command = command_for(request, make_settings(), "freva")
+    assert "FREVA_RUN_TOKEN=frt_x y" in command
+    assert command.index("FREVA_RUN_TOKEN=frt_x y") < command.index(
+        "/opt/freva/bin/freva-client"
+    )
+
+
+def test_fixed_environment_wins_and_is_configurable() -> None:
+    settings = make_settings(
+        job_environment={"PATH": "/opt/freva/bin:/usr/bin", "LANG": "C.UTF-8"},
+        job_unset_environment=["LD_PRELOAD"],
+    )
+    command = command_for(decode(), settings, "freva")
+    assert command[:5] == [
+        ENV,
+        "-u",
+        "LD_PRELOAD",
+        "PATH=/opt/freva/bin:/usr/bin",
+        "LANG=C.UTF-8",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("body", "caller", "complaint"),
+    [
+        pytest.param(
+            {"program": "python"}, "freva", "not one freva may run", id="other-callers"
+        ),
+        pytest.param(
+            {"program": "/opt/freva/bin/freva-client"}, "freva", "not one", id="path"
+        ),
+        pytest.param({"program": "rm"}, "freva", "may: freva-client", id="unknown"),
+        pytest.param(
+            {"args": ["databrowser"]},
+            "freva",
+            "only as freva-client plugin",
+            id="prefix",
+        ),
+        pytest.param(
+            {"args": []}, "freva", "only as freva-client plugin", id="no-args"
+        ),
+        pytest.param(
+            {"environment": {"OTHER": "x"}}, "freva", "may not set OTHER", id="env"
+        ),
+        pytest.param(
+            {"environment": {"PATH": "/tmp"}},
+            "freva",
+            "may not set PATH",
+            id="path-env",
+        ),
+        pytest.param({"program": "freva-client"}, "claw", "may: python", id="claw"),
+        pytest.param(
+            {"program": "python", "environment": {"X": "1"}},
+            "claw",
+            "may not set X",
+            id="claw-env",
+        ),
+    ],
+)
+def test_command_refused(body: dict[str, Any], caller: str, complaint: str) -> None:
+    with pytest.raises(ValueError, match=complaint):
+        command_for(decode(**body), make_settings(), caller)
+
+
+def test_a_program_without_prefix_takes_any_arguments() -> None:
+    command = command_for(
+        decode(program="python", args=["-c", "1"]), make_settings(), "claw"
+    )
+    assert command[-3:] == ["/usr/bin/python3", "-c", "1"]
+
+
+def test_any_command_runs_absolute_paths_only() -> None:
+    settings = make_settings(
+        callers={
+            "dev": {
+                "token_sha256": ["a" * 64],
+                "clients": ["dev"],
+                "programs": [],
+                "allow_any_command": True,
+            }
+        }
+    )
+    command = command_for(decode(program="/usr/bin/hostname", args=[]), settings, "dev")
+    assert command[-1] == "/usr/bin/hostname"
+    with pytest.raises(ValueError, match="not one dev may run"):
+        command_for(decode(program="hostname", args=[]), settings, "dev")

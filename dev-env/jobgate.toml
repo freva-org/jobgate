@@ -24,9 +24,35 @@ allow_root = true          # rootless podman runs the dev container as root
 database_url = "sqlite+aiosqlite:///dev-env/jobgate-dev.db"
 log_level = "debug"
 
+# What jobs may run here: a few plain commands (there's no freva-client in
+# the dev containers), by name, at their absolute paths. `just try` sends
+# FREVA_RUN_TOKEN, as freva-rest will, to show the job gets it.
+[programs.bash]
+path = "/usr/bin/bash"
+
+[programs.sh]
+path = "/usr/bin/sh"
+
+[programs.hostname]
+path = "/usr/bin/hostname"
+
+[programs.id]
+path = "/usr/bin/id"
+
+[programs.sleep]
+path = "/usr/bin/sleep"
+
+[programs.true]
+path = "/usr/bin/true"
+
+[programs.false]
+path = "/usr/bin/false"
+
 [callers.freva]
 token_sha256 = ["2cbecf88c90a3235b79d1efd96d2b6ddfa7515e3e5e960fdf7dce5163ccdc42b"]
 clients = ["freva"]
+programs = ["bash", "sh", "hostname", "id", "sleep", "true", "false"]
+environment = ["FREVA_RUN_TOKEN"]
 
 [providers.dev]
 discovery_url = "http://keycloak.localhost:9999/realms/jobgate/.well-known/openid-configuration"

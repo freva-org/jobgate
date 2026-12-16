@@ -1,7 +1,7 @@
 """Submitting, querying and cancelling jobs through reflow.
 
-`resources_for` and `executor_for` are pure: they turn a request and the
-settings into what reflow needs. `Jobs` does the I/O: it runs reflow's
+`command_for`, `resources_for` and `executor_for` are pure: they turn a
+request and the settings into what reflow needs. `Jobs` does the I/O: it runs reflow's
 blocking scheduler commands in worker threads (a few at a time), records
 jobs in the `JobStore`, and refreshes their cached state by the rules of
 `jobgate.jobstate`.
@@ -33,11 +33,66 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
+#: Runs every job's program, with the environment the gateway decides.
+ENV = "/usr/bin/env"
+
 
 def _absolute(path: str, what: str) -> str:
     if not PurePosixPath(path).is_absolute():
         raise ValueError(f"{what}: give an absolute path")
     return path
+
+
+def command_for(request: JobRequest, settings: Settings, caller: str) -> list[str]:
+    """Return the command a job of *caller* runs for *request*.
+
+    The program by its configured absolute path (never a path or name from
+    the request's ``PATH``), started through ``env``, which leaves out
+    ``job_unset_environment``, sets ``job_environment`` and the variables
+    the request may set; everything else the job inherits stays, the
+    scheduler's own variables among them. Without a shell, so the
+    arguments are passed as they are.
+
+    Raises
+    ------
+    ValueError
+        What the caller may not do, to tell it.
+
+    """
+    rules = settings.callers[caller]
+    program = settings.programs.get(request.program)
+    if program is not None and request.program in rules.programs:
+        prefix = program.args_prefix
+        if request.args[: len(prefix)] != prefix:
+            raise ValueError(
+                f"args: {request.program} runs here only as "
+                f"{' '.join([request.program, *prefix])} ..."
+            )
+        path = program.path
+    elif rules.allow_any_command and PurePosixPath(request.program).is_absolute():
+        path = request.program
+    else:
+        offered = ", ".join(rules.programs) or "none"
+        raise ValueError(
+            f"program: {request.program!r} is not one {caller} may run here "
+            f"(may: {offered})"
+        )
+    refused = sorted(set(request.environment) - set(rules.environment))
+    if refused:
+        raise ValueError(
+            f"environment: {caller} may not set {', '.join(refused)}"
+            + (
+                f" (may set: {', '.join(rules.environment)})"
+                if rules.environment
+                else ""
+            )
+        )
+    command = [ENV]
+    for name in settings.job_unset_environment:
+        command += ["-u", name]
+    variables = {**request.environment, **settings.job_environment}
+    command += [f"{name}={value}" for name, value in variables.items()]
+    return [*command, path, *request.args]
 
 
 def resources_for(
@@ -160,10 +215,15 @@ class Jobs:
         Raises
         ------
         GatewayError
-            400 for a bad request, 403 for a user jobgate may not act for,
-            502 when the scheduler refuses or can't be reached.
+            400 for a bad request; 403 for a program, argument or variable
+            the caller may not use, or a user jobgate may not act for; 502
+            when the scheduler refuses or can't be reached.
 
         """
+        try:
+            command = command_for(request, self.settings, identity.caller)
+        except ValueError as exc:
+            raise GatewayError(403, str(exc)) from exc
         home = self._home_of(identity)
         try:
             resources = resources_for(request, self.settings, home=home)
@@ -172,7 +232,7 @@ class Jobs:
         executor = self._executor(identity.user)
         try:
             scheduler_job_id = await self._in_thread(
-                lambda: executor.submit(resources, list(request.command))
+                lambda: executor.submit(resources, command)
             )
         except (ExecutorError, OSError) as exc:
             raise _scheduler_failed(exc) from exc
