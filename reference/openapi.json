@@ -1,0 +1,1272 @@
+{
+  "info": {
+    "title": "jobgate",
+    "version": "2612.0.0",
+    "description": "\njobgate submits, queries and cancels jobs on an HPC scheduler (Slurm) on\nbehalf of users, for services such as Freva. It never reads a job's output:\njobs write it to files on the cluster.\n\n## Credentials\n\nEvery request under `/api` carries two:\n\n- **`Jobgate-Caller-Token`**: the server token of the calling service, given to\n  it by the gateway's operators. It says *which service* is asking.\n- **`Authorization: Bearer ...`**: *which user* it is for. To make a gateway\n  token, the user's access token from the identity provider; for everything\n  else, that gateway token (`jg_...`).\n\n## Submitting a job, step by step\n\n1. **Get a gateway token** for the user, once per session:\n   `POST /api/v1/tokens` with the caller token and the user's access token.\n   The answer's `token` is shown only once; keep it with the session.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/tokens \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $USER_TOKEN\" \\\n     -H \"Content-Type: application/json\" -d '{\"label\": \"web session\"}'\n   ```\n\n2. **Submit**: `POST /api/v1/jobs` with the caller token and the gateway\n   token. Only `program` is required: one of those the gateway lets the\n   caller run, by name. Its arguments run without a shell.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/jobs \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $JG_TOKEN\" \\\n     -H \"Content-Type: application/json\" \\\n     -d '{\"program\": \"freva-client\", \"args\": [\"plugin\", \"run\", \"pca\"],\n          \"environment\": {\"FREVA_RUN_TOKEN\": \"frt_...\"},\n          \"name\": \"freva-plugin\", \"cpus\": 4, \"mem\": \"8G\", \"time\": \"02:00:00\",\n          \"queue\": \"compute\", \"workdir\": \"/work/ab1234/run-01\",\n          \"output\": \"logs/%j.out\"}'\n   ```\n\n   The answer is the job, with jobgate's `id`.\n\n3. **Follow it**: `GET /api/v1/jobs/{id}` until `final` is true; `status`\n   and `reason` say how it ended. Poll as often as you like: jobgate asks the\n   scheduler at most every few seconds and answers from its database in\n   between.\n\n4. **Cancel**, if needed: `DELETE /api/v1/jobs/{id}`.\n\nWhat a gateway offers (scheduler, queues, scheduler options, mode) is at\n`GET /.well-known/jobgate`.\n\n## Errors\n\nEvery error answers with a JSON body whose `detail` says what is wrong. A\nrequest that doesn't fit the schema gets 400, with `extra` naming the field.\n"
+  },
+  "openapi": "3.1.0",
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "Liveness",
+        "description": "Answer ``{\"status\": \"ok\"}`` while the process runs.",
+        "operationId": "HealthzHealthz",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    },
+    "/.well-known/jobgate": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "summary": "What this gateway offers",
+        "description": "Describe the gateway.\n\nThe version, the mode, the trusted identity providers, and what a job\nrequest may choose: queues, scheduler options, and whether the\naccount is the caller's choice.",
+        "operationId": "WellKnownJobgateWellKnown",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceInfo"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    },
+    "/api/v1/tokens": {
+      "get": {
+        "tags": [
+          "Tokens"
+        ],
+        "summary": "List the user's gateway tokens",
+        "description": "List the user's live gateway tokens through this caller.\n\nWithout their secrets.",
+        "operationId": "ApiV1TokensListTokens",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TokenInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A credential is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "callerToken": [],
+            "gatewayToken": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Tokens"
+        ],
+        "summary": "Make a gateway token",
+        "description": "Make a gateway token for the user whose access token is sent.\n\nThe first step for every user session: the jobs requests need it. Its\nsecret is in the answer only this once.",
+        "operationId": "ApiV1TokensCreateToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Document created, URL follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewTokenInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't fit the schema or the gateway's rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A credential is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The user may not use the gateway, or not for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The user holds too many gateway tokens.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "callerToken": [],
+            "userToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tokens/{token_id}": {
+      "delete": {
+        "tags": [
+          "Tokens"
+        ],
+        "summary": "Revoke a gateway token",
+        "description": "Revoke one of the user's gateway tokens.\n\nThe one presented (to log out), or another.",
+        "operationId": "ApiV1TokensTokenIdRevokeToken",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "description": "The token's ``id``."
+            },
+            "description": "The token's ``id``.",
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Request fulfilled, nothing follows",
+            "headers": {}
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "type": [
+                        "null",
+                        "object",
+                        "array"
+                      ]
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Validation Exception",
+                  "examples": [
+                    {
+                      "status_code": 400,
+                      "detail": "Bad Request",
+                      "extra": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A credential is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job or token, or not the user's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "callerToken": [],
+            "gatewayToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "List the user's jobs",
+        "description": "List the user's jobs submitted through this caller, newest first.\n\nStates are refreshed where stale.",
+        "operationId": "ApiV1JobsListJobs",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 1000.0,
+              "minimum": 1.0,
+              "description": "At most this many jobs.",
+              "default": 100
+            },
+            "description": "At most this many jobs.",
+            "required": false,
+            "deprecated": false,
+            "allowEmptyValue": false,
+            "allowReserved": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "type": [
+                        "null",
+                        "object",
+                        "array"
+                      ]
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Validation Exception",
+                  "examples": [
+                    {
+                      "status_code": 400,
+                      "detail": "Bad Request",
+                      "extra": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A credential is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "callerToken": [],
+            "gatewayToken": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Submit a job",
+        "description": "Submit a job for the user of the gateway token.\n\nOnly ``program`` is required; everything else has a default. The answer\nis the job, with jobgate's ``id`` to follow it by.",
+        "operationId": "ApiV1JobsSubmitJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Document created, URL follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't fit the schema or the gateway's rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A credential is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The user may not use the gateway, or not for this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The scheduler refused or couldn't be reached; ``detail`` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "callerToken": [],
+            "gatewayToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Get a job's state",
+        "description": "Return one of the user's jobs.\n\nPoll this until ``final`` is true: jobgate asks the scheduler at most\nevery few seconds and answers from its database in between.",
+        "operationId": "ApiV1JobsJobIdGetJob",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "description": "jobgate's ``id`` of the job."
+            },
+            "description": "jobgate's ``id`` of the job.",
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "type": [
+                        "null",
+                        "object",
+                        "array"
+                      ]
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Validation Exception",
+                  "examples": [
+                    {
+                      "status_code": 400,
+                      "detail": "Bad Request",
+                      "extra": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A credential is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job or token, or not the user's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "callerToken": [],
+            "gatewayToken": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Cancel a job",
+        "description": "Cancel one of the user's jobs.\n\nThe answer is its state right after; the scheduler may take a moment to\nend it. Cancelling a job that has ended does nothing.",
+        "operationId": "ApiV1JobsJobIdCancelJob",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "description": "jobgate's ``id`` of the job."
+            },
+            "description": "jobgate's ``id`` of the job.",
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Request accepted, processing continues off-line",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "type": [
+                        "null",
+                        "object",
+                        "array"
+                      ]
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Validation Exception",
+                  "examples": [
+                    {
+                      "status_code": 400,
+                      "detail": "Bad Request",
+                      "extra": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A credential is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such job or token, or not the user's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The scheduler refused or couldn't be reached; ``detail`` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false,
+        "security": [
+          {
+            "callerToken": [],
+            "gatewayToken": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorBody": {
+        "properties": {
+          "status_code": {
+            "type": "integer",
+            "description": "The HTTP status, again."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong, for a person to read.",
+            "examples": [
+              "mem: a number with an optional unit K, M, G or T"
+            ]
+          },
+          "extra": {
+            "oneOf": [
+              {
+                "items": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a request that doesn't fit the schema: which field, and why."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "status_code"
+        ],
+        "title": "ErrorBody"
+      },
+      "JobInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "jobgate's id of the job: use it in ``/api/v1/jobs/{id}``.",
+            "examples": [
+              "5d1e0c9a3b7f2e41"
+            ]
+          },
+          "scheduler": {
+            "type": "string",
+            "examples": [
+              "slurm"
+            ]
+          },
+          "scheduler_job_id": {
+            "type": "string",
+            "description": "The scheduler's id of the job.",
+            "examples": [
+              "4711"
+            ]
+          },
+          "user": {
+            "type": "string",
+            "description": "Whose job it is.",
+            "examples": [
+              "jane"
+            ]
+          },
+          "caller": {
+            "type": "string",
+            "description": "The service it was submitted through."
+          },
+          "name": {
+            "type": "string"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "ENDED",
+              "UNKNOWN"
+            ],
+            "description": "``QUEUED`` (waiting), ``RUNNING``, ``ENDED`` (whatever the outcome: see ``reason``), or ``UNKNOWN`` (the scheduler couldn't be asked; the last known state is kept)."
+          },
+          "reason": {
+            "type": "string",
+            "description": "The scheduler's own word: ``SUBMITTED``, ``PENDING``, ``RUNNING``, ``COMPLETED``, ``FAILED``, ``CANCELLED``, ``TIMEOUT``, ``OUT_OF_MEMORY``, ... Empty for a job that ended before the scheduler said why; it follows shortly.",
+            "examples": [
+              "COMPLETED"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "completed",
+              "failed",
+              "cancelled",
+              "timeout",
+              "out_of_memory",
+              null
+            ],
+            "description": "How an ended job ended, the same words on every scheduler: ``completed``, ``failed``, ``cancelled``, ``timeout`` or ``out_of_memory``. Null while it hasn't ended, or before the scheduler said how.",
+            "examples": [
+              "completed"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the scheduler last confirmed this state."
+          },
+          "ended_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the job was first seen ended."
+          },
+          "final": {
+            "type": "boolean",
+            "description": "Whether the state can't change any more: stop polling."
+          }
+        },
+        "type": "object",
+        "required": [
+          "caller",
+          "ended_at",
+          "final",
+          "id",
+          "name",
+          "reason",
+          "scheduler",
+          "scheduler_job_id",
+          "status",
+          "submitted_at",
+          "updated_at",
+          "user"
+        ],
+        "title": "JobInfo"
+      },
+      "JobRequest": {
+        "properties": {
+          "program": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[^\\x00\\n]*$",
+            "description": "The program to run, by its name in the gateway's configuration, from those this caller may run (by default only ``freva-client``). The gateway runs it by its configured absolute path, never by one in the request.",
+            "examples": [
+              "freva-client"
+            ]
+          },
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1024,
+            "description": "The program's arguments. Passed as given, without a shell: no pipes, redirections or variables. The gateway may require them to start a certain way (e.g. ``plugin``).",
+            "examples": [
+              [
+                "plugin",
+                "run",
+                "pca",
+                "--year",
+                "2020"
+              ]
+            ]
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "description": "Variables to set for the job, from those the gateway lets this caller set (e.g. a token the job reports with). Never ``PATH`` or anything else that decides what runs. The value ends up in the scheduler's record of the job: use short-lived, narrow tokens.",
+            "examples": [
+              {
+                "FREVA_RUN_TOKEN": "frt_..."
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "description": "The job's name in the scheduler: letters, digits, ``.``, ``_`` and ``-``, at most 64.",
+            "default": "jobgate",
+            "examples": [
+              "freva-plugin"
+            ]
+          },
+          "cpus": {
+            "type": "integer",
+            "maximum": 4096.0,
+            "minimum": 1.0,
+            "description": "CPUs for the job.",
+            "default": 1,
+            "examples": [
+              4
+            ]
+          },
+          "mem": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,6}[KMGT]?$",
+            "description": "Memory: a number with an optional unit K, M, G or T (none: megabytes).",
+            "default": "1G",
+            "examples": [
+              "4G",
+              "500M"
+            ]
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([0-9]{1,3}-)?[0-9]{1,4}(:[0-5]?[0-9]){0,2}$",
+            "description": "Wall-clock limit: minutes, ``HH:MM:SS``, or ``days-HH:MM:SS``.",
+            "default": "00:30:00",
+            "examples": [
+              "30",
+              "02:00:00",
+              "1-12:00:00"
+            ]
+          },
+          "queue": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the job runs: one of the gateway's queues (on Slurm: partitions; ``GET /.well-known/jobgate`` lists them). Default: the gateway's default queue.",
+            "examples": [
+              "compute",
+              "shared"
+            ]
+          },
+          "account": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project to charge. Multi-user mode only; the scheduler checks that the user may use it. Default: the gateway's account, or the user's default one.",
+            "examples": [
+              "ab1234"
+            ]
+          },
+          "workdir": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absolute directory the job runs in. Default: the user's home.",
+            "examples": [
+              "/work/ab1234/run-01"
+            ]
+          },
+          "output": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File for stdout, absolute or relative to ``workdir``. ``%j`` stands for the job's id, on every scheduler but PBS, where it is refused. Default: the scheduler's (on Slurm ``slurm-%j.out`` in ``workdir``). jobgate never reads it.",
+            "examples": [
+              "logs/%j.out"
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File for stderr, like ``output``. Default: with stdout.",
+            "examples": [
+              "logs/%j.err"
+            ]
+          },
+          "submit_options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "description": "Scheduler-specific options, by name without dashes, as the scheduler spells them, from those the gateway allows (``GET /.well-known/jobgate`` lists them).",
+            "examples": [
+              {
+                "qos": "express",
+                "constraint": "512G"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "program"
+        ],
+        "title": "JobRequest"
+      },
+      "NewTokenInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The token's id, e.g. to revoke it."
+          },
+          "user": {
+            "type": "string",
+            "description": "The user it stands for."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The identity provider of the user."
+          },
+          "caller": {
+            "type": "string",
+            "description": "The service it was made for."
+          },
+          "label": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "token": {
+            "type": "string",
+            "description": "The token: send it as ``Authorization: Bearer ...`` with every jobs request. Keep it secret; it can't be shown again.",
+            "examples": [
+              "jg_3f9a1c2b7d4e8f60_Qm9vZ2xlIGlzIG5vdCBhIHNlY3JldA"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "caller",
+          "created_at",
+          "expires_at",
+          "id",
+          "issuer",
+          "label",
+          "token",
+          "user"
+        ],
+        "title": "NewTokenInfo"
+      },
+      "ProviderInfo": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The ``iss`` of its tokens."
+          },
+          "audience": {
+            "type": "string",
+            "description": "The audience its tokens must be for."
+          }
+        },
+        "type": "object",
+        "required": [
+          "audience",
+          "issuer",
+          "name"
+        ],
+        "title": "ProviderInfo"
+      },
+      "SchedulerInfo": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "``slurm``, ``pbs``, ``lsf``, ``sge`` or ``flux``.",
+            "examples": [
+              "slurm"
+            ]
+          },
+          "default_queue": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where jobs go without a ``queue``; null: the scheduler's default."
+          },
+          "queues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Queues a request may name."
+          },
+          "submit_options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Names a request may use in ``submit_options``."
+          },
+          "account": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "choosable"
+            ],
+            "description": "``choosable``: a request may name the ``account`` (multi-user mode); ``fixed``: the gateway decides."
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "default_queue",
+          "queues",
+          "submit_options",
+          "type"
+        ],
+        "title": "SchedulerInfo"
+      },
+      "ServiceInfo": {
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "The address the gateway is reached at: its ``public_url``, or the address this request came to.",
+            "examples": [
+              "https://jobgate.example.org"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "single-user",
+              "multi-user"
+            ],
+            "description": "``single-user``: jobs run as the gateway's account; ``multi-user``: as the user."
+          },
+          "caller_header": {
+            "type": "string",
+            "description": "The header for the caller token."
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderInfo"
+            },
+            "type": "array"
+          },
+          "scheduler": {
+            "$ref": "#/components/schemas/SchedulerInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "caller_header",
+          "mode",
+          "providers",
+          "scheduler",
+          "url",
+          "version"
+        ],
+        "title": "ServiceInfo"
+      },
+      "TokenInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The token's id, e.g. to revoke it."
+          },
+          "user": {
+            "type": "string",
+            "description": "The user it stands for."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The identity provider of the user."
+          },
+          "caller": {
+            "type": "string",
+            "description": "The service it was made for."
+          },
+          "label": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "caller",
+          "created_at",
+          "expires_at",
+          "id",
+          "issuer",
+          "label",
+          "user"
+        ],
+        "title": "TokenInfo"
+      },
+      "TokenRequest": {
+        "properties": {
+          "expires_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the token should expire, with a time zone; at most the gateway's maximum. Pass the expiry of the user token you send, so both end together. Default: the maximum.",
+            "examples": [
+              "2027-01-31T12:00:00Z"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Free text for the user, e.g. which session it belongs to.",
+            "default": "",
+            "examples": [
+              "freva web session"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [],
+        "title": "TokenRequest"
+      }
+    },
+    "securitySchemes": {
+      "callerToken": {
+        "type": "apiKey",
+        "description": "The calling service's server token.",
+        "name": "Jobgate-Caller-Token",
+        "in": "header"
+      },
+      "userToken": {
+        "type": "http",
+        "description": "The user's access token from the identity provider (only to make a gateway token).",
+        "scheme": "bearer"
+      },
+      "gatewayToken": {
+        "type": "http",
+        "description": "The user's gateway token, from `POST /api/v1/tokens`.",
+        "scheme": "bearer",
+        "bearerFormat": "jg_..."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Jobs",
+      "description": "Submit, follow and cancel jobs."
+    },
+    {
+      "name": "Tokens",
+      "description": "Gateway tokens: one per user session, for the jobs requests."
+    },
+    {
+      "name": "Service",
+      "description": "About the gateway itself."
+    }
+  ]
+}

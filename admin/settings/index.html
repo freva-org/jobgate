@@ -1,0 +1,3298 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Submit, cancel and query workload-manager jobs on behalf of users">
+      
+      
+      
+        <link rel="canonical" href="https://freva-org.github.io/jobgate/admin/settings/">
+      
+      
+      
+      
+        <link rel="prev" href="../operations/">
+      
+      
+        <link rel="next" href="../../api/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.6">
+    
+    
+      
+        <title>Settings reference - jobgate</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.66234c7e.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <link rel="alternate" type="text/markdown" href="https://freva-org.github.io/jobgate/llms.txt" title="llms.txt">
+  <link rel="alternate" type="text/markdown" href="https://freva-org.github.io/jobgate/llms-full.txt" title="llms-full.txt">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="jobgate" class="md-header__button md-logo" aria-label="jobgate" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            jobgate
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Settings reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/freva-org/jobgate" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    freva-org/jobgate
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="jobgate" class="md-nav__button md-logo" aria-label="jobgate" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    jobgate
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/freva-org/jobgate" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    freva-org/jobgate
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../http-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Submitting jobs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Administration
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Administration
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configuration
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webserver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web server and TLS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  systemd
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../schedulers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Schedulers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-user/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Multi-user mode
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings reference
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings reference
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#general" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        General
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="General">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>host</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>port</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls_cert" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>tls_cert</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls_key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>tls_key</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allow_plain_http" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>allow_plain_http</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>public_url</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#forwarded_allow_ips" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>forwarded_allow_ips</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allow_root" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>allow_root</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#database_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>database_url</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#migrate_on_start" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>migrate_on_start</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>mode</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#openapi" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>openapi</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#token_max_lifetime_days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>token_max_lifetime_days</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_refresh_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_refresh_seconds</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_reason_wait_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_reason_wait_seconds</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_environment</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_unset_environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_unset_environment</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#audit_retention_days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>audit_retention_days</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#log_level" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>log_level</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi_user" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[multi_user]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[multi_user]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#multi_usersudo" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>multi_user.sudo</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#multi_userallowed_groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>multi_user.allowed_groups</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#multi_usermin_uid" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>multi_user.min_uid</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scheduler" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[scheduler]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[scheduler]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#schedulertype" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.type</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulercommands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.commands</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scheduleraccount" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.account</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulerqueue" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.queue</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulerqueues" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.queues</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulerallowed_submit_options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.allowed_submit_options</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulermax_parallel_queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.max_parallel_queries</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#programsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[programs.&lt;name&gt;]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[programs.&lt;name&gt;]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#programsnamepath" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>programs.&lt;name&gt;.path</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#programsnameargs_prefix" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>programs.&lt;name&gt;.args_prefix</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#callersname" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[callers.&lt;name&gt;]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[callers.&lt;name&gt;]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#callersnametoken_sha256" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.token_sha256</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameclients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.clients</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnamemax_tokens_per_user" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.max_tokens_per_user</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameprograms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.programs</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameenvironment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.environment</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameallow_any_command" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.allow_any_command</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#providersname" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[providers.&lt;name&gt;]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[providers.&lt;name&gt;]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#providersnamediscovery_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.discovery_url</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameissuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.issuer</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnamejwks_uri" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.jwks_uri</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameaudience" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.audience</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameclient_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.client_id</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameclient_secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.client_secret</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameexchange" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.exchange</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameuser_claim" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.user_claim</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnamerequired_claims" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.required_claims</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Python reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#general" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        General
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="General">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>host</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>port</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls_cert" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>tls_cert</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls_key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>tls_key</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allow_plain_http" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>allow_plain_http</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>public_url</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#forwarded_allow_ips" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>forwarded_allow_ips</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allow_root" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>allow_root</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#database_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>database_url</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#migrate_on_start" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>migrate_on_start</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>mode</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#openapi" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>openapi</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#token_max_lifetime_days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>token_max_lifetime_days</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_refresh_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_refresh_seconds</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_reason_wait_seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_reason_wait_seconds</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_environment</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#job_unset_environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>job_unset_environment</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#audit_retention_days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>audit_retention_days</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#log_level" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>log_level</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi_user" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[multi_user]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[multi_user]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#multi_usersudo" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>multi_user.sudo</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#multi_userallowed_groups" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>multi_user.allowed_groups</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#multi_usermin_uid" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>multi_user.min_uid</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scheduler" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[scheduler]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[scheduler]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#schedulertype" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.type</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulercommands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.commands</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scheduleraccount" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.account</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulerqueue" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.queue</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulerqueues" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.queues</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulerallowed_submit_options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.allowed_submit_options</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#schedulermax_parallel_queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>scheduler.max_parallel_queries</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#programsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[programs.&lt;name&gt;]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[programs.&lt;name&gt;]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#programsnamepath" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>programs.&lt;name&gt;.path</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#programsnameargs_prefix" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>programs.&lt;name&gt;.args_prefix</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#callersname" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[callers.&lt;name&gt;]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[callers.&lt;name&gt;]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#callersnametoken_sha256" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.token_sha256</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameclients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.clients</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnamemax_tokens_per_user" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.max_tokens_per_user</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameprograms" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.programs</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameenvironment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.environment</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#callersnameallow_any_command" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>callers.&lt;name&gt;.allow_any_command</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#providersname" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>[providers.&lt;name&gt;]</code>
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[providers.&lt;name&gt;]">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#providersnamediscovery_url" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.discovery_url</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameissuer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.issuer</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnamejwks_uri" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.jwks_uri</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameaudience" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.audience</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameclient_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.client_id</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameclient_secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.client_secret</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameexchange" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.exchange</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnameuser_claim" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.user_claim</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#providersnamerequired_claims" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>providers.&lt;name&gt;.required_claims</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="settings-reference">Settings reference<a class="headerlink" href="#settings-reference" title="Permanent link">&para;</a></h1>
+<!-- Written by `python -m jobgate.settingsdoc`: `just docs` keeps
+     it current, a test fails when it isn't. Don't edit by hand. -->
+
+<p>Every setting can be given in the TOML file, as an environment
+variable, or on the command line; the command line wins over the
+environment, which wins over secret files and the TOML file.
+Secrets also come from files named like their environment variable
+(see <a href="../configuration/#secrets">Configuration</a>).</p>
+<h2 id="general">General<a class="headerlink" href="#general" title="Permanent link">&para;</a></h2>
+<h3 id="host"><code>host</code><a class="headerlink" href="#host" title="Permanent link">&para;</a></h3>
+<p>Address to listen on.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"127.0.0.1"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_HOST</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--host</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="port"><code>port</code><a class="headerlink" href="#port" title="Permanent link">&para;</a></h3>
+<p>Port to listen on.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>integer</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>7777</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PORT</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--port</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="tls_cert"><code>tls_cert</code><a class="headerlink" href="#tls_cert" title="Permanent link">&para;</a></h3>
+<p>TLS certificate (PEM, with the chain); with tls_key: serve HTTPS.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>path</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_TLS_CERT</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--tls-cert</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="tls_key"><code>tls_key</code><a class="headerlink" href="#tls_key" title="Permanent link">&para;</a></h3>
+<p>TLS private key (PEM).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>path</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_TLS_KEY</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--tls-key</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="allow_plain_http"><code>allow_plain_http</code><a class="headerlink" href="#allow_plain_http" title="Permanent link">&para;</a></h3>
+<p>Serve plain HTTP on a non-loopback address (behind a TLS proxy only).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>boolean</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_ALLOW_PLAIN_HTTP</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--allow-plain-http</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="public_url"><code>public_url</code><a class="headerlink" href="#public_url" title="Permanent link">&para;</a></h3>
+<p>The URL users reach the gateway at, e.g. <code>https://jobgate.example.org</code> or, behind a proxy that strips a path prefix, <code>https://services.example.org/jobgate</code>. The API docs show it and send their test requests there. Unset: the docs use the address each request came to (host and scheme from a trusted proxy's <code>X-Forwarded-*</code> headers), without a path prefix.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PUBLIC_URL</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--public-url</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="forwarded_allow_ips"><code>forwarded_allow_ips</code><a class="headerlink" href="#forwarded_allow_ips" title="Permanent link">&para;</a></h3>
+<p>Proxies whose <code>X-Forwarded-For</code> and <code>X-Forwarded-Proto</code> headers are believed (addresses or networks, or <code>*</code> for any). Only the reverse proxy in front of the gateway belongs here.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>["127.0.0.1", "::1"]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_FORWARDED_ALLOW_IPS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--forwarded-allow-ips</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="allow_root"><code>allow_root</code><a class="headerlink" href="#allow_root" title="Permanent link">&para;</a></h3>
+<p>Start as uid 0. Only for containers whose root is not the host's root, such as rootless podman; never on a real host.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>boolean</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_ALLOW_ROOT</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--allow-root</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="database_url"><code>database_url</code><a class="headerlink" href="#database_url" title="Permanent link">&para;</a></h3>
+<p>SQLAlchemy async URL; Postgres: postgresql+asyncpg://...</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"sqlite+aiosqlite:///jobgate.db"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_DATABASE_URL</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--database-url</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="migrate_on_start"><code>migrate_on_start</code><a class="headerlink" href="#migrate_on_start" title="Permanent link">&para;</a></h3>
+<p>Bring the database schema up to date when the server starts.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>boolean</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_MIGRATE_ON_START</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--migrate-on-start</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="mode"><code>mode</code><a class="headerlink" href="#mode" title="Permanent link">&para;</a></h3>
+<p>single-user: jobs run as the gateway's own account; multi-user: as the user, through sudo.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>"single-user"</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"single-user"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_MODE</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--mode</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="openapi"><code>openapi</code><a class="headerlink" href="#openapi" title="Permanent link">&para;</a></h3>
+<p>Serve the API docs at <code>/api/docs</code> and the OpenAPI schema at <code>/api/docs/openapi.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>boolean</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_OPENAPI</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--openapi</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="token_max_lifetime_days"><code>token_max_lifetime_days</code><a class="headerlink" href="#token_max_lifetime_days" title="Permanent link">&para;</a></h3>
+<p>Gateway tokens expire after at most this many days.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>integer</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>90</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_TOKEN_MAX_LIFETIME_DAYS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--token-max-lifetime-days</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="job_refresh_seconds"><code>job_refresh_seconds</code><a class="headerlink" href="#job_refresh_seconds" title="Permanent link">&para;</a></h3>
+<p>Ask the scheduler about an unfinished job at most this often; reads in between answer from the database.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>number</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>10.0</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_JOB_REFRESH_SECONDS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--job-refresh-seconds</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="job_reason_wait_seconds"><code>job_reason_wait_seconds</code><a class="headerlink" href="#job_reason_wait_seconds" title="Permanent link">&para;</a></h3>
+<p>How long to keep asking about a job that ended before the scheduler's accounting said why.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>number</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>600.0</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_JOB_REASON_WAIT_SECONDS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--job-reason-wait-seconds</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="job_environment"><code>job_environment</code><a class="headerlink" href="#job_environment" title="Permanent link">&para;</a></h3>
+<p>Variables every job gets, whatever it inherits from the submitting process or the user's shell, and that no request can change.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>table of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>{ "PATH" = "/usr/local/bin:/usr/bin:/bin" }</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_JOB_ENVIRONMENT</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--job-environment</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="job_unset_environment"><code>job_unset_environment</code><a class="headerlink" href="#job_unset_environment" title="Permanent link">&para;</a></h3>
+<p>Variables every job leaves out of what it inherits: by default those that make a program load other code than its own (<code>LD_PRELOAD</code>, <code>PYTHONPATH</code>, ...). The scheduler's own (<code>SLURM_*</code>, ...) stay.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>["LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "PYTHONINSPECT", "BASH_ENV", "ENV", "PERL5LIB", "PERL5OPT"]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_JOB_UNSET_ENVIRONMENT</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--job-unset-environment</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="audit_retention_days"><code>audit_retention_days</code><a class="headerlink" href="#audit_retention_days" title="Permanent link">&para;</a></h3>
+<p>Delete audit entries older than this many days; unset: keep them.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>integer</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_AUDIT_RETENTION_DAYS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--audit-retention-days</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="log_level"><code>log_level</code><a class="headerlink" href="#log_level" title="Permanent link">&para;</a></h3>
+<p>Log level.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>"critical"</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"info"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_LOG_LEVEL</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--log-level</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="multi_user"><code>[multi_user]</code><a class="headerlink" href="#multi_user" title="Permanent link">&para;</a></h2>
+<h3 id="multi_usersudo"><code>multi_user.sudo</code><a class="headerlink" href="#multi_usersudo" title="Permanent link">&para;</a></h3>
+<p>The sudo binary; commands run as <code>sudo -n -u &lt;user&gt; -- ...</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"/usr/bin/sudo"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_MULTI_USER__SUDO</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--multi-user.sudo</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="multi_userallowed_groups"><code>multi_user.allowed_groups</code><a class="headerlink" href="#multi_userallowed_groups" title="Permanent link">&para;</a></h3>
+<p>Users must be in one of these groups.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>[]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_MULTI_USER__ALLOWED_GROUPS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--multi-user.allowed-groups</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="multi_usermin_uid"><code>multi_user.min_uid</code><a class="headerlink" href="#multi_usermin_uid" title="Permanent link">&para;</a></h3>
+<p>Users must have at least this uid, so no system account is ever used.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>integer</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>1000</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_MULTI_USER__MIN_UID</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--multi-user.min-uid</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="scheduler"><code>[scheduler]</code><a class="headerlink" href="#scheduler" title="Permanent link">&para;</a></h2>
+<h3 id="schedulertype"><code>scheduler.type</code><a class="headerlink" href="#schedulertype" title="Permanent link">&para;</a></h3>
+<p>The scheduler: <code>slurm</code>, <code>pbs</code> (PBS Pro, OpenPBS), <code>lsf</code>, <code>sge</code> (Grid Engine) or <code>flux</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>"slurm"</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"slurm"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_SCHEDULER__TYPE</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--scheduler.type</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="schedulercommands"><code>scheduler.commands</code><a class="headerlink" href="#schedulercommands" title="Permanent link">&para;</a></h3>
+<p>The scheduler's commands by absolute path, where they aren't at the usual place, e.g. <code>{qsub = "/opt/pbs/bin/qsub"}</code>. In multi-user mode the sudo rule names the same paths. Usual places: Slurm <code>/usr/bin/{sbatch,scancel,sacct,squeue}</code>; PBS <code>/opt/pbs/bin/{qsub,qdel,qstat}</code>; LSF <code>/usr/bin/{bsub,bkill,bjobs}</code>; Grid Engine <code>/usr/bin/{qsub,qdel,qstat,qacct}</code>; Flux <code>/usr/bin/flux</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>table of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>{}</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_SCHEDULER__COMMANDS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--scheduler.commands</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="scheduleraccount"><code>scheduler.account</code><a class="headerlink" href="#scheduleraccount" title="Permanent link">&para;</a></h3>
+<p>The account (project) jobs are charged to unless the request names one; empty: the user's default account. Only in multi-user mode may a request name another; the scheduler checks the user may use it.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>""</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_SCHEDULER__ACCOUNT</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--scheduler.account</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="schedulerqueue"><code>scheduler.queue</code><a class="headerlink" href="#schedulerqueue" title="Permanent link">&para;</a></h3>
+<p>The queue (on Slurm: partition) jobs go to unless the request names one; empty: the scheduler's default.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>""</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_SCHEDULER__QUEUE</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--scheduler.queue</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="schedulerqueues"><code>scheduler.queues</code><a class="headerlink" href="#schedulerqueues" title="Permanent link">&para;</a></h3>
+<p>Queues (on Slurm: partitions) a request may choose, besides the default one.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>[]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_SCHEDULER__QUEUES</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--scheduler.queues</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="schedulerallowed_submit_options"><code>scheduler.allowed_submit_options</code><a class="headerlink" href="#schedulerallowed_submit_options" title="Permanent link">&para;</a></h3>
+<p>Scheduler-specific options requests may set, by name without dashes, as the scheduler spells them: e.g. <code>["constraint", "qos"]</code> on Slurm, <code>["P", "place"]</code> on PBS (a single letter is qsub's option, anything else a resource, <code>-l name=value</code>). Never those jobgate sets, nor those that change who the job runs as or what it runs: refused here with their name.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>[]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_SCHEDULER__ALLOWED_SUBMIT_OPTIONS</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--scheduler.allowed-submit-options</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="schedulermax_parallel_queries"><code>scheduler.max_parallel_queries</code><a class="headerlink" href="#schedulermax_parallel_queries" title="Permanent link">&para;</a></h3>
+<p>Scheduler commands jobgate runs at the same time, at most.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>integer</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>4</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_SCHEDULER__MAX_PARALLEL_QUERIES</code></td>
+</tr>
+<tr>
+<td>Command line</td>
+<td><code>--scheduler.max-parallel-queries</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="programsname"><code>[programs.&lt;name&gt;]</code><a class="headerlink" href="#programsname" title="Permanent link">&para;</a></h2>
+<p>On the command line, <code>--programs</code> takes the
+whole table as JSON.</p>
+<h3 id="programsnamepath"><code>programs.&lt;name&gt;.path</code><a class="headerlink" href="#programsnamepath" title="Permanent link">&para;</a></h3>
+<p>Its absolute path, on the nodes the jobs run on. Requests name the program, never a path: nothing earlier in a user's <code>PATH</code> can stand in for it.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>required</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROGRAMS__&lt;NAME&gt;__PATH</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="programsnameargs_prefix"><code>programs.&lt;name&gt;.args_prefix</code><a class="headerlink" href="#programsnameargs_prefix" title="Permanent link">&para;</a></h3>
+<p>What its arguments must start with, e.g. <code>["plugin"]</code>: then <code>freva-client plugin ...</code> may run, <code>freva-client databrowser ...</code> not.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>[]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROGRAMS__&lt;NAME&gt;__ARGS_PREFIX</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="callersname"><code>[callers.&lt;name&gt;]</code><a class="headerlink" href="#callersname" title="Permanent link">&para;</a></h2>
+<p>On the command line, <code>--callers</code> takes the
+whole table as JSON.</p>
+<h3 id="callersnametoken_sha256"><code>callers.&lt;name&gt;.token_sha256</code><a class="headerlink" href="#callersnametoken_sha256" title="Permanent link">&para;</a></h3>
+<p>SHA-256 hex digests of the caller's server tokens. Several allow rotating a token without downtime. <code>jobgate caller-token</code> makes a token and its digest; the token itself never goes in here.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>required</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_CALLERS__&lt;NAME&gt;__TOKEN_SHA256</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="callersnameclients"><code>callers.&lt;name&gt;.clients</code><a class="headerlink" href="#callersnameclients" title="Permanent link">&para;</a></h3>
+<p>The caller's OIDC clients: user tokens it sends must have one of these as <code>azp</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>required</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_CALLERS__&lt;NAME&gt;__CLIENTS</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="callersnamemax_tokens_per_user"><code>callers.&lt;name&gt;.max_tokens_per_user</code><a class="headerlink" href="#callersnamemax_tokens_per_user" title="Permanent link">&para;</a></h3>
+<p>Live gateway tokens one user may hold through this caller.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>integer</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>20</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_CALLERS__&lt;NAME&gt;__MAX_TOKENS_PER_USER</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="callersnameprograms"><code>callers.&lt;name&gt;.programs</code><a class="headerlink" href="#callersnameprograms" title="Permanent link">&para;</a></h3>
+<p>The programs (names in <code>[programs]</code>) this caller may run as jobs.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>["freva-client"]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_CALLERS__&lt;NAME&gt;__PROGRAMS</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="callersnameenvironment"><code>callers.&lt;name&gt;.environment</code><a class="headerlink" href="#callersnameenvironment" title="Permanent link">&para;</a></h3>
+<p>Environment variables this caller's requests may set for a job, e.g. <code>["FREVA_RUN_TOKEN"]</code> for a token the job sends its output with. Never one that decides what runs (<code>PATH</code>, <code>LD_*</code>, <code>PYTHON*</code>, ...), nor the scheduler's own, nor one of <code>job_environment</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>list of string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>[]</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_CALLERS__&lt;NAME&gt;__ENVIRONMENT</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="callersnameallow_any_command"><code>callers.&lt;name&gt;.allow_any_command</code><a class="headerlink" href="#callersnameallow_any_command" title="Permanent link">&para;</a></h3>
+<p>Let requests run any program, by absolute path, not only <code>programs</code>. Development only: <code>jobgate serve</code> refuses it without <code>--dev</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>boolean</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_CALLERS__&lt;NAME&gt;__ALLOW_ANY_COMMAND</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="providersname"><code>[providers.&lt;name&gt;]</code><a class="headerlink" href="#providersname" title="Permanent link">&para;</a></h2>
+<p>On the command line, <code>--providers</code> takes the
+whole table as JSON.</p>
+<h3 id="providersnamediscovery_url"><code>providers.&lt;name&gt;.discovery_url</code><a class="headerlink" href="#providersnamediscovery_url" title="Permanent link">&para;</a></h3>
+<p>The provider's <code>.well-known/openid-configuration</code> URL.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>""</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__DISCOVERY_URL</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnameissuer"><code>providers.&lt;name&gt;.issuer</code><a class="headerlink" href="#providersnameissuer" title="Permanent link">&para;</a></h3>
+<p>Expected issuer; default: the discovery URL without its suffix.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__ISSUER</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnamejwks_uri"><code>providers.&lt;name&gt;.jwks_uri</code><a class="headerlink" href="#providersnamejwks_uri" title="Permanent link">&para;</a></h3>
+<p>Key set URL, instead of the discovery document's.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__JWKS_URI</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnameaudience"><code>providers.&lt;name&gt;.audience</code><a class="headerlink" href="#providersnameaudience" title="Permanent link">&para;</a></h3>
+<p>The audience (<code>aud</code>) tokens must have: the gateway's client.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"jobgate"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__AUDIENCE</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnameclient_id"><code>providers.&lt;name&gt;.client_id</code><a class="headerlink" href="#providersnameclient_id" title="Permanent link">&para;</a></h3>
+<p>The gateway's own client at this provider, to exchange tokens.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__CLIENT_ID</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnameclient_secret"><code>providers.&lt;name&gt;.client_secret</code><a class="headerlink" href="#providersnameclient_secret" title="Permanent link">&para;</a></h3>
+<p>Its secret; set it with JOBGATE_PROVIDERS__<NAME>__CLIENT_SECRET.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>secret string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td>unset</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__CLIENT_SECRET</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnameexchange"><code>providers.&lt;name&gt;.exchange</code><a class="headerlink" href="#providersnameexchange" title="Permanent link">&para;</a></h3>
+<p>Exchange the user tokens callers send (Keycloak); off: only validate them (Entra ID).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>boolean</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__EXCHANGE</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnameuser_claim"><code>providers.&lt;name&gt;.user_claim</code><a class="headerlink" href="#providersnameuser_claim" title="Permanent link">&para;</a></h3>
+<p>The claim that holds the system user name.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>string</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>"preferred_username"</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__USER_CLAIM</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="providersnamerequired_claims"><code>providers.&lt;name&gt;.required_claims</code><a class="headerlink" href="#providersnamerequired_claims" title="Permanent link">&para;</a></h3>
+<p>Claims a token must have before it gets a gateway token, such as a role only LDAP users have: <code>{"roles": ["hpc-user"]}</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Type</td>
+<td>table</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>{}</code></td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>JOBGATE_PROVIDERS__&lt;NAME&gt;__REQUIRED_CLAIMS</code></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../operations/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Operations">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Operations
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../api/" class="md-footer__link md-footer__link--next" aria-label="Next: Python reference">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Python reference
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tabs.link","navigation.footer","navigation.sections","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.6e080b7b.min.js"></script>
+      
+      
+    
+  </body>
+</html>

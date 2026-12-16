@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      <url>
+        <loc>https://freva-org.github.io/jobgate/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/configuration/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/install/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/multi-user/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/operations/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/schedulers/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/settings/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/systemd/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/admin/webserver/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/api/</loc>
+      </url>
+      <url>
+        <loc>https://freva-org.github.io/jobgate/http-api/</loc>
+      </url>
+</urlset>
