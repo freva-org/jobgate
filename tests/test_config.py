@@ -131,12 +131,16 @@ def test_refresh_policy() -> None:
         make_settings(job_refresh_seconds=0)
 
 
-@pytest.mark.parametrize("name", ["jobgate.toml", "jobgate-slurm.toml"])
+@pytest.mark.parametrize(
+    "name", ["jobgate.toml", "jobgate-slurm.toml", "jobgate-pbs.toml"]
+)
 def test_dev_configs_load(name: str) -> None:
     path = Path(__file__).parent.parent / "dev-env" / name
     # git keeps no modes: the dev configs are as others may read them.
     settings = load_settings(["--config", str(path), "--dev"])
     assert settings.callers["freva"].clients == ["freva"]
+    if name == "jobgate-pbs.toml":
+        assert settings.scheduler.type == "pbs" and settings.mode == "multi-user"
     if name == "jobgate-slurm.toml":
         assert settings.mode == "multi-user"
         assert settings.scheduler.allowed_submit_options == ["begin", "qos"]

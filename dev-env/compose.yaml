@@ -7,10 +7,11 @@
 #   just docs-serve   the docs, live
 #   just test         the tests, in a container on Python $PY
 #   just test-slurm   a one-node Slurm, and jobgate submitting to it
+#   just test-pbs     a one-node OpenPBS, and jobgate submitting to it
 #
 # Plain `docker compose -f dev-env/compose.yaml up -d` (or podman-compose)
 # starts only the backing services: the dev containers sit in the "dev"
-# profile, Slurm in the "slurm" profile. That is what CI does before running the tests on the runner.
+# profile, Slurm and PBS in the "slurm" and "pbs" profiles. That is what CI does before running the tests on the runner.
 #
 # One port reaches everything: JOBGATE_DEV_PORT (default 9999), where Caddy
 # routes by host name (caddy/Caddyfile):
@@ -173,3 +174,32 @@ services:
       interval: 2s
       timeout: 2s
       retries: 60
+
+  # --- PBS ------------------------------------------------------------------
+
+  # A one-node OpenPBS (server with its PostgreSQL, scheduler, comm, MoM),
+  # cluster and submit host at once like the Slurm container, with the same
+  # users and a sudo rule for qsub, qdel and qstat. Built from source on
+  # Ubuntu 24.04 (dev-env/pbs/). `just pbs-shell`, `just test-pbs`,
+  # `JOBGATE_DEV_SCHEDULER=pbs just dev`. Not at the same time as Slurm's
+  # jobgate: both serve on port 7777.
+  pbs:
+    profiles: [pbs]
+    image: localhost/jobgate-pbs:${PBS_HASH:-latest}
+    build:
+      context: ..
+      dockerfile: dev-env/Containerfile
+      target: pbs
+    network_mode: service:net
+    depends_on: [net]
+    init: true
+    environment:
+      <<: *dev-addresses
+    volumes:
+      - ..:/src:z
+      - ${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}:/tmp/jobgate:z
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/pbs-ready"]
+      interval: 3s
+      timeout: 2s
+      retries: 100

@@ -46,6 +46,16 @@ test-keycloak *args:
 slurm-serve *args:
     exec python -m jobgate serve --dev --config dev-env/jobgate-slurm.toml "$@"
 
+# Run jobgate in multi-user mode, as the user jobgate in the PBS container
+[group('services')]
+pbs-serve *args:
+    exec python -m jobgate serve --dev --config dev-env/jobgate-pbs.toml "$@"
+
+# Run the PBS end-to-end tests, as the user jobgate in the PBS container
+[group('services')]
+test-pbs *args:
+    JOBGATE_TEST_PBS=1 python -m pytest -p no:cacheprovider tests/test_pbs.py -v "$@"
+
 # Run the tests against the Slurm container, as the user jobgate in it (no pytest cache: the checkout isn't jobgate's)
 [group('services')]
 test-slurm *args:

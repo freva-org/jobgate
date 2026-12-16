@@ -10,7 +10,8 @@ provider says.
 
 !!! note "Status"
     Callers get gateway tokens for their users and submit, follow and
-    cancel jobs with them, on Slurm. [Submitting jobs](http-api.md) shows
+    cancel jobs with them, on Slurm or PBS (LSF, Grid Engine and Flux
+    untested so far; see [Schedulers](admin/schedulers.md)). [Submitting jobs](http-api.md) shows
     how, step by step; the [API reference](reference/index.html) lists
     every field. A running gateway serves the same reference at
     `/api/docs`.
@@ -85,6 +86,7 @@ just dev
 ```
 
 starts Keycloak (realm `jobgate`, users `jane` and `joe`, password `secret`),
-a one-node Slurm, and jobgate submitting to it in multi-user mode. `just try`
+a one-node Slurm (or OpenPBS, `JOBGATE_DEV_SCHEDULER=pbs`), and jobgate
+submitting to it in multi-user mode. `just try`
 then logs in, exchanges the token, gets a gateway token and submits a job;
 see `CONTRIBUTING.md`.

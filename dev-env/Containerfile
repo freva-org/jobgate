@@ -1,7 +1,8 @@
 # Dev image for jobgate: one per Python version, dependencies only.
 #
-# Two stages: `dev` (lint, docs, tests, the service) and `slurm`, the dev
-# image plus a one-node Slurm to submit to (see dev-env/slurm/).
+# Three stages: `dev` (lint, docs, tests, the service); `slurm`, the dev
+# image plus a one-node Slurm to submit to (see dev-env/slurm/); and `pbs`,
+# a one-node OpenPBS (see dev-env/pbs/), on Ubuntu, which OpenPBS supports.
 #
 # The justfile builds it on first use (or with `just build`). The package
 # itself is not installed: the checkout is mounted at /src and imported from
@@ -52,4 +53,35 @@ COPY --chmod=0755 dev-env/slurm/setup.sh /usr/local/sbin/slurm-setup
 COPY --chmod=0755 dev-env/slurm/entrypoint.sh /usr/local/sbin/slurm-entrypoint
 RUN slurm-setup
 ENTRYPOINT ["/usr/local/sbin/slurm-entrypoint"]
+CMD ["sleep", "infinity"]
+
+# --- pbs: a one-node OpenPBS, with jobgate's dependencies ---------------------
+#
+# Like `slurm`: cluster and submit host at once, jobgate runs as "jobgate" and
+# submits through sudo. OpenPBS has no Debian packages, so this stage builds
+# it from source on Ubuntu 24.04 (its supported platform) and uses Ubuntu's
+# Python, whatever PY says.
+FROM docker.io/library/ubuntu:24.04 AS pbs
+ARG OPENPBS_VERSION=23.06.06
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_NO_CACHE=1
+COPY --chmod=0755 dev-env/pbs/build.sh /usr/local/sbin/pbs-build
+RUN pbs-build "${OPENPBS_VERSION}"
+COPY pyproject.toml README.md LICENSE /build/
+COPY src /build/src
+RUN python3 -m pip install --break-system-packages uv \
+ && uv pip install --system --break-system-packages "/build[dev]" \
+ && uv pip uninstall --system --break-system-packages jobgate \
+ && rm -rf /build
+COPY --chmod=0755 dev-env/pbs/setup.sh /usr/local/sbin/pbs-setup
+COPY --chmod=0755 dev-env/pbs/entrypoint.sh /usr/local/sbin/pbs-entrypoint
+RUN pbs-setup
+ENV PYTHONPATH=/src/src \
+    JUST_JUSTFILE=/src/dev-env/container.just \
+    JUST_WORKING_DIRECTORY=/src \
+    PATH=/opt/pbs/bin:$PATH
+WORKDIR /src
+ENTRYPOINT ["/usr/local/sbin/pbs-entrypoint"]
 CMD ["sleep", "infinity"]

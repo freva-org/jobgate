@@ -87,7 +87,22 @@ jobs:
       - if: ${{ failure() }}
         run: $DC logs slurm
 
-  # The systemd units and the sudoers rule in contrib/.
+  # A one-node OpenPBS in a container, built from source; the jobs API on it.
+  pbs:
+    name: PBS
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DC: docker compose -f dev-env/compose.yaml --profile pbs
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir -p /tmp/jobgate
+      - run: $DC up -d --wait pbs
+      - run: $DC exec -T -u jobgate pbs just test-pbs
+      - if: ${{ failure() }}
+        run: $DC logs pbs
+
+  # The systemd units and the sudoers rules in contrib/.
   contrib:
     name: systemd units and sudoers
     runs-on: ubuntu-latest
@@ -108,7 +123,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [lint, docs, test, slurm, contrib]
+    needs: [lint, docs, test, slurm, pbs, contrib]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

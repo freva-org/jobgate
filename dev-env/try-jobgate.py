@@ -9,9 +9,11 @@
 3. Trade the exchanged token at jobgate for a gateway token
    (``POST /api/v1/tokens``, with freva's caller token).
 4. Submit a job with the gateway token (``POST /api/v1/jobs``) and follow
-   it until it ends. ``--token-only`` stops after step 3 and prints the
-   gateway token alone (``just token``). Its output lands in /tmp/jobgate in the Slurm
+   it until it ends. Its output lands in /tmp/jobgate in the scheduler's
    container, which is JOBGATE_DEV_OUTPUT (default /tmp/jobgate) on the host.
+
+``--token-only`` stops after step 3 and prints the gateway token alone
+(``just token``).
 
 Run it with ``just try`` (in the dev container, where every address of the
 stack resolves) while ``just dev`` runs. On the host it needs
@@ -190,8 +192,13 @@ def main(argv: list[str] | None = None) -> None:
         print(new["token"])
         return
 
-    # 4. Submit, then follow the job until it ends.
+    # 4. Submit, then follow the job until it ends. %j, the job's id, works in
+    # file names on every scheduler but PBS.
     auth = {**caller, "Authorization": f"Bearer {new['token']}"}
+    info = call("GET", f"{args.jobgate.rstrip('/')}/.well-known/jobgate", {})
+    scheduler = info["scheduler"]["type"]
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    name = f"{new['user']}-{stamp}" if scheduler == "pbs" else f"{new['user']}-%j"
     job = call(
         "POST",
         f"{api}/jobs",
@@ -200,12 +207,12 @@ def main(argv: list[str] | None = None) -> None:
             "command": args.command,
             "name": "try-jobgate",
             "workdir": "/tmp/jobgate",
-            "output": "/tmp/jobgate/%u-%j.out",
+            "output": f"/tmp/jobgate/{name}.out",
             "mem": "100M",
         },
     )
-    slurm_id = job["scheduler_job_id"]
-    print(f"4 submit    job {job['id']}, Slurm job {slurm_id}, as {job['user']}")
+    job_id = job["scheduler_job_id"]
+    print(f"4 submit    job {job['id']}, {scheduler} job {job_id}, as {job['user']}")
     seen = ""
     deadline = time.monotonic() + 300
     while True:
@@ -221,7 +228,8 @@ def main(argv: list[str] | None = None) -> None:
         time.sleep(2)
         job = call("GET", f"{api}/jobs/{job['id']}", auth)
     folder = os.environ.get("JOBGATE_DEV_OUTPUT", "/tmp/jobgate")
-    print(f"its output: {folder}/{job['user']}-{slurm_id}.out on the host")
+    print(f"outcome:    {job.get('outcome')}")
+    print(f"its output: {folder}/{name.replace('%j', job_id)}.out on the host")
 
 
 if __name__ == "__main__":

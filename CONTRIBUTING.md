@@ -30,7 +30,9 @@ just test-keycloak   # token exchange end to end, against the real Keycloak
 just test-slurm      # submit and cancel through sudo, on a one-node Slurm
 just slurm-shell     # a shell as the user jobgate in the Slurm container
 just slurm-serve     # jobgate in the Slurm container, without the docs
-just serve           # jobgate alone, single-user, without Slurm
+just test-pbs        # the jobs API on a one-node OpenPBS
+just pbs-shell       # a shell as the user jobgate in the PBS container
+just serve           # jobgate alone, single-user, without a scheduler
 ```
 
 `just dev` starts everything there is to try: the backing services, the
@@ -42,6 +44,10 @@ jobgate in multi-user mode as the user `jobgate` in the Slurm container
 `secret`). It prints where each is; everything is reached through one
 port, see [Backing services](#backing-services). One Ctrl-C stops jobgate
 and the docs; `just down` the rest.
+
+`JOBGATE_DEV_SCHEDULER=pbs just dev` does the same with the PBS container
+(see [PBS](#pbs)) and `dev-env/jobgate-pbs.toml`; `just try` works with
+either.
 
 `just try`, in a second terminal, goes the whole way a caller's user goes,
 with py-oidc-auth-client (`dev-env/try-jobgate.py`):
@@ -73,7 +79,7 @@ the login isn't cached between runs: without `--password`, every run asks
 for the device flow again. `dev-env/jobgate-slurm.toml` shows the same with curl.
 
 `just serve` runs jobgate alone in single-user mode in the dev container
-(`dev-env/jobgate.toml`), for when the Slurm image isn't wanted: tokens
+(`dev-env/jobgate.toml`), for when no scheduler image is wanted: tokens
 work, submitting answers 502, as the dev container has no `sbatch`.
 
 `PY=3.12 just test` runs on another Python version. `COMPOSE=podman-compose
@@ -205,6 +211,35 @@ API submits, reports and cancels jobs end to end (with the test suite's
 identity provider, so without Keycloak). Arguments go to
 pytest (`just test-slurm -k cancel`). Elsewhere these tests are skipped. CI
 runs them as the `slurm` job.
+
+## PBS
+
+`dev-env/pbs/` adds a one-node OpenPBS (server with its PostgreSQL,
+scheduler, comm, MoM) in the `pbs` profile of compose, set up like the
+Slurm container: cluster and submit host at once, the users `jobgate`,
+`jane` and `joe`, and a sudo rule for `qsub`, `qdel` and `qstat` in
+`/opt/pbs/bin`. OpenPBS has no Debian packages, so this image builds it
+from source on Ubuntu 24.04, OpenPBS's own platform: the first `just
+pbs-up` takes several minutes. It uses Ubuntu's Python 3.12 whatever `PY`
+says.
+
+- PBS refuses a host name that resolves to a loopback address; the
+  entrypoint names the container's own address in `/etc/hosts`.
+- Job history is on (`job_history_enable`), so jobgate reads how finished
+  jobs ended with `qstat -f -x`; the scheduler runs every 5 seconds.
+- `/tmp/jobgate` is the same host folder as in the Slurm container. PBS
+  writes `-o` and `-e` files readable by the job's user alone.
+
+`just pbs-serve` runs jobgate in it with `dev-env/jobgate-pbs.toml`.
+`just test-pbs` runs `tests/test_pbs.py` as `jobgate` in the container:
+through the jobs API, a job for jane runs as jane in its `workdir` and
+completes; failures, walltime and cancellation are reported with their
+`outcome`; `%j` in a file name is refused; and allowed options reach
+`qsub`. Elsewhere these tests are skipped. CI runs them as the `pbs` job.
+
+No containers for LSF (not open source), Grid Engine (Ubuntu's 8.1.9
+packages crash on start) or Flux (not packaged for Debian or Ubuntu):
+their tests use recorded command output.
 
 ## Releases
 

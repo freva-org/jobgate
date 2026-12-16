@@ -8,6 +8,8 @@
 #   just token           a fresh gateway token: JG=$(just token --password secret)
 #   just docs-serve      the docs, live, at http://docs.localhost:9999
 #   just test-slurm      a one-node Slurm in a container, and submitting to it
+#   just test-pbs        the same with a one-node OpenPBS
+#   JOBGATE_DEV_SCHEDULER=pbs just dev   everything, with PBS instead of Slurm
 #
 # Everything but `release` runs in containers, one image per Python version
 # with the dependencies installed into the image's own Python. The checkout
@@ -29,10 +31,13 @@ compose := env("COMPOSE", "docker compose")
 export PY := env("PY", "3.13")
 export DEPS_HASH := `cat pyproject.toml dev-env/Containerfile | sha256sum | cut -c1-12`
 export SLURM_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/slurm/setup.sh dev-env/slurm/entrypoint.sh dev-env/slurm/slurm.conf.in dev-env/slurm/slurmdbd.conf | sha256sum | cut -c1-12`
+export PBS_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/pbs/build.sh dev-env/pbs/setup.sh dev-env/pbs/entrypoint.sh | sha256sum | cut -c1-12`
+# The scheduler `just dev` and `just try` use: slurm or pbs.
+scheduler := env("JOBGATE_DEV_SCHEDULER", "slurm")
 versions := "3.11 3.12 3.13 3.14 3.15"
 dc := compose + " -f dev-env/compose.yaml"
 # Every profile, for the recipes that stop, list or remove everything.
-dc_all := dc + " --profile dev --profile slurm"
+dc_all := dc + " --profile dev --profile slurm --profile pbs"
 engine := if compose =~ "podman" { "podman" } else { "docker" }
 
 # Files the container writes into the checkout (coverage, reports, docs)
@@ -87,10 +92,11 @@ hooks-off:
 up: engine
     {{ dc }} up -d --wait
 
-# Everything: Keycloak, Slurm, jobgate (multi-user, submitting) and the live docs (Ctrl-C stops the last two)
+# Everything: Keycloak, Slurm (or JOBGATE_DEV_SCHEDULER=pbs), jobgate submitting to it, live docs (Ctrl-C stops the last two)
 [group('stack')]
-dev *args: up slurm-up
-    DC="{{ dc }}" bash dev-env/dev.sh "$@"
+dev *args: up
+    {{ just_executable() }} --justfile {{ justfile() }} {{ scheduler }}-up
+    DC="{{ dc }}" SCHEDULER="{{ scheduler }}" bash dev-env/dev.sh "$@"
 
 # From a login at Keycloak to a finished job, while `just dev` runs: just try --password secret
 [group('stack')]
@@ -224,6 +230,32 @@ slurm-shell: slurm-up
 [group('slurm')]
 test-slurm *args: slurm-up
     {{ dc }} --profile slurm exec -T -u jobgate slurm just test-slurm "$@"
+
+# --- pbs --------------------------------------------------------------------
+#
+# A one-node OpenPBS that is also the submit host (dev-env/pbs/), like the
+# Slurm container: jobgate runs in it as "jobgate", for jane and joe.
+
+# Start the PBS container (built on first use, from source: a few minutes) and wait until it takes jobs
+[group('pbs')]
+pbs-up: engine
+    mkdir -p "${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}"
+    {{ dc }} --profile pbs up -d --wait pbs
+
+# jobgate in multi-user mode in the PBS container, without the docs (not with `just dev`)
+[group('pbs')]
+pbs-serve *args: up pbs-up
+    {{ dc }} --profile pbs exec -u jobgate pbs just pbs-serve "$@"
+
+# A shell as the user jobgate in the PBS container: sudo -u jane qsub ...
+[group('pbs')]
+pbs-shell: pbs-up
+    {{ dc }} --profile pbs exec -u jobgate pbs bash
+
+# The jobs API on PBS, as jobgate in multi-user mode: tests/test_pbs.py
+[group('pbs')]
+test-pbs *args: pbs-up
+    {{ dc }} --profile pbs exec -T -u jobgate pbs just test-pbs "$@"
 
 # --- images -----------------------------------------------------------------
 
