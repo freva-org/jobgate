@@ -16,7 +16,6 @@ useradd --uid 1002 --gid hpc --create-home --shell /bin/bash joe
 # jobgate may run PBS's commands, without a password, as any member of hpc:
 # not as root, not anything else.
 cat >/etc/sudoers.d/jobgate <<'RULE'
-Defaults:jobgate !requiretty, !lecture
 Cmnd_Alias JOBGATE_SCHEDULER = /opt/pbs/bin/qsub, /opt/pbs/bin/qdel, /opt/pbs/bin/qstat
 jobgate ALL=(%hpc) NOPASSWD: JOBGATE_SCHEDULER
 RULE

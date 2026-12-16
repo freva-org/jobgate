@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Check the files in contrib/: the systemd units (verify, any warning fails;
-# hardening scores below their limits) and the sudoers rules, one per
-# scheduler.
+# Check the files in contrib/: the systemd units (verify, any warning about
+# them fails; hardening scores below their limits) and the sudoers rules,
+# one per scheduler.
 #
 # systemd-analyze verify wants the programs in ExecStart to exist: CI puts
 # placeholders at /opt/jobgate/bin/jobgate and ~/.local/bin/jobgate.
@@ -9,10 +9,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 status=0
+# Not about our files: no system bus in CI, and warnings about the host's
+# own units, which verify loads too (newer systemd rejects options that
+# Ubuntu's units still use, e.g. CPUAccounting=).
+noise='Failed to connect to system bus|^(/usr)?/lib/systemd/|^/etc/systemd/|^/run/systemd/'
 quiet() {  # what, command...: fail on a non-zero exit or any output
     local what=$1 out; shift
-    if ! out=$("$@" 2>&1 | grep -v "Failed to connect to system bus" || true) \
-        || [ -n "$out" ]; then
+    if ! out=$("$@" 2>&1 | grep -Ev "$noise" || true) || [ -n "$out" ]; then
         echo "FAIL $what:"; echo "$out"; status=1
     else
         echo "ok   $what"

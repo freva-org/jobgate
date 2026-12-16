@@ -22,7 +22,6 @@ useradd --uid 1002 --gid hpc --create-home --shell /bin/bash joe
 # of hpc: not as root, not anything else. Root is in no runas list here, so
 # `sudo -u root` fails as well.
 cat >/etc/sudoers.d/jobgate <<'EOF'
-Defaults:jobgate !requiretty, !lecture
 Cmnd_Alias JOBGATE_SCHEDULER = /usr/bin/sbatch, /usr/bin/squeue, /usr/bin/scancel, /usr/bin/sacct, /usr/bin/scontrol
 jobgate ALL=(%hpc) NOPASSWD: JOBGATE_SCHEDULER
 EOF

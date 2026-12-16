@@ -6,7 +6,10 @@
 # commands, only by absolute path, only as members of the group jobgate's
 # multi_user.allowed_groups names (here: hpc), never as root. Adjust the
 # paths to the settings scheduler.commands, and the group.
+#
+# Works with classic sudo and sudo-rs. If your main sudoers turns requiretty
+# on (old RHEL did), add `Defaults:jobgate !requiretty` (classic sudo only):
+# jobgate has no terminal.
 
-Defaults:jobgate !requiretty, !lecture
 Cmnd_Alias JOBGATE_SCHEDULER = /usr/bin/sbatch, /usr/bin/scancel, /usr/bin/sacct, /usr/bin/squeue
 jobgate ALL=(%hpc) NOPASSWD: JOBGATE_SCHEDULER
