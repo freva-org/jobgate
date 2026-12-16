@@ -172,11 +172,20 @@ and a name in `net`'s `extra_hosts`.
 
 ## Slurm
 
-`dev-env/slurm/` adds a one-node Slurm (slurmctld, slurmd, slurmdbd with
-MariaDB, munge) in the `slurm` profile of compose. The container is cluster and submit host at
+The `slurm` profile of compose adds a one-node Slurm (slurmctld, slurmd,
+slurmdbd with MariaDB, munge): `ghcr.io/freva-org/freva-dev-slurm` from
+[freva-service-config](https://github.com/freva-org/freva-service-config),
+Rocky 9, plus jobgate's side (the `slurm` stage of `dev-env/Containerfile`,
+`dev-env/cluster/setup.sh`). The container is cluster and submit host at
 once, like a login node: jobgate runs in it as the user `jobgate`, and a sudo
 rule lets that user run `sbatch`, `squeue`, `scancel`, `sacct` and `scontrol`
 as `jane` or `joe` (group `hpc`), and nothing as root.
+
+The base images come ready built, so nothing compiles here. Renovate bumps
+their tags in `dev-env/Containerfile` and merges the bump once CI passes;
+freva-service-config itself follows every Slurm and OpenPBS release and
+rebuilds the images weekly. jobgate's Python comes from uv (Rocky's is too
+old), in `/opt/jobgate`, first on `PATH`.
 
 - Accounting is on, as on a real cluster: `sacct` works, and only users with
   an association in the Slurm account `hpc` (jane, joe, jobgate) may submit.
@@ -187,7 +196,7 @@ as `jane` or `joe` (group `hpc`), and nothing as root.
 - No cgroups, no privileges, so it runs under rootless podman. Jobs run as
   uids 1001 and 1002 inside the container; rootless podman needs subuids for
   that (`/etc/subuid`, on NixOS `users.users.<you>.autoSubUidGidRange`).
-- The Slurm version is whatever Debian ships for the dev image's base.
+- The Slurm version is the base image's tag.
 - `/tmp/jobgate` in the container is a folder on the host,
   `JOBGATE_DEV_OUTPUT` (default `/tmp/jobgate`; `just slurm-up` creates
   it). Like `/tmp` (mode 1777), every user may write in it and nobody may
@@ -214,14 +223,11 @@ runs them as the `slurm` job.
 
 ## PBS
 
-`dev-env/pbs/` adds a one-node OpenPBS (server with its PostgreSQL,
-scheduler, comm, MoM) in the `pbs` profile of compose, set up like the
-Slurm container: cluster and submit host at once, the users `jobgate`,
-`jane` and `joe`, and a sudo rule for `qsub`, `qdel` and `qstat` in
-`/opt/pbs/bin`. OpenPBS has no Debian packages, so this image builds it
-from source on Ubuntu 24.04, OpenPBS's own platform: the first `just
-pbs-up` takes several minutes. It uses Ubuntu's Python 3.12 whatever `PY`
-says.
+The `pbs` profile adds a one-node OpenPBS (server with its PostgreSQL,
+scheduler, comm, MoM): `ghcr.io/freva-org/freva-dev-pbs`, likewise from
+freva-service-config, set up like the Slurm container: cluster and submit
+host at once, the users `jobgate`, `jane` and `joe`, and a sudo rule for
+`qsub`, `qdel` and `qstat` in `/opt/pbs/bin`.
 
 - PBS refuses a host name that resolves to a loopback address; the
   entrypoint names the container's own address in `/etc/hosts`.
@@ -237,9 +243,9 @@ completes; failures, walltime and cancellation are reported with their
 `outcome`; `%j` in a file name is refused; and allowed options reach
 `qsub`. Elsewhere these tests are skipped. CI runs them as the `pbs` job.
 
-No containers for LSF (not open source), Grid Engine (Ubuntu's 8.1.9
-packages crash on start) or Flux (not packaged for Debian or Ubuntu):
-their tests use recorded command output.
+No containers for LSF (not open source), Grid Engine or Flux yet: their
+tests use recorded command output. A new one belongs in
+freva-service-config, as `dev-<scheduler>`.
 
 ## Releases
 

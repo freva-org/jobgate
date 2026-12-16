@@ -1,5 +1,5 @@
 # The dev image needs pyproject.toml, README.md, LICENSE and src/; its slurm
-# stage also dev-env/slurm/.
+# and pbs stages also dev-env/cluster/.
 .git
 **/__pycache__
 .mypy_cache

@@ -146,8 +146,9 @@ services:
   # --- Slurm ----------------------------------------------------------------
 
   # A one-node Slurm (slurmctld, slurmd, slurmdbd with MariaDB, munge) that
-  # is also the submit host: the dev image plus Slurm, with the users jobgate (the
-  # service), jane and joe, and a sudo rule that lets jobgate run the
+  # is also the submit host: freva-service-config's freva-dev-slurm plus
+  # jobgate (the `slurm` stage of the Containerfile), with the users jobgate
+  # (the service), jane and joe, and a sudo rule that lets jobgate run the
   # scheduler commands as jane or joe. jobgate runs here as the user jobgate:
   # `just slurm-shell`. No cgroups, no privileges: runs under rootless podman.
   slurm:
@@ -166,11 +167,11 @@ services:
       <<: *dev-addresses
     volumes:
       - ..:/src:z
-      # A folder for the jobs, like /tmp (mode 1777, set by the entrypoint),
+      # A folder for the jobs, like /tmp (mode 1777, set at every start),
       # that you can read on the host. `just slurm-up` creates it.
       - ${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}:/tmp/jobgate:z
     healthcheck:
-      test: ["CMD", "test", "-f", "/run/slurm/ready"]
+      test: ["CMD", "test", "-f", "/run/dev-cluster/ready"]
       interval: 2s
       timeout: 2s
       retries: 60
@@ -179,17 +180,19 @@ services:
 
   # A one-node OpenPBS (server with its PostgreSQL, scheduler, comm, MoM),
   # cluster and submit host at once like the Slurm container, with the same
-  # users and a sudo rule for qsub, qdel and qstat. Built from source on
-  # Ubuntu 24.04 (dev-env/pbs/). `just pbs-shell`, `just test-pbs`,
+  # users and a sudo rule for qsub, qdel and qstat: freva-dev-pbs plus
+  # jobgate (the `pbs` stage). `just pbs-shell`, `just test-pbs`,
   # `JOBGATE_DEV_SCHEDULER=pbs just dev`. Not at the same time as Slurm's
   # jobgate: both serve on port 7777.
   pbs:
     profiles: [pbs]
-    image: localhost/jobgate-pbs:${PBS_HASH:-latest}
+    image: localhost/jobgate-pbs:py${PY:-3.13}-${PBS_HASH:-latest}
     build:
       context: ..
       dockerfile: dev-env/Containerfile
       target: pbs
+      args:
+        PY: ${PY:-3.13}
     network_mode: service:net
     depends_on: [net]
     init: true
@@ -199,7 +202,7 @@ services:
       - ..:/src:z
       - ${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}:/tmp/jobgate:z
     healthcheck:
-      test: ["CMD", "test", "-f", "/run/pbs-ready"]
+      test: ["CMD", "test", "-f", "/run/dev-cluster/ready"]
       interval: 3s
       timeout: 2s
       retries: 100

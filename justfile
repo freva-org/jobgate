@@ -30,8 +30,8 @@ set positional-arguments
 compose := env("COMPOSE", "docker compose")
 export PY := env("PY", "3.13")
 export DEPS_HASH := `cat pyproject.toml dev-env/Containerfile | sha256sum | cut -c1-12`
-export SLURM_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/slurm/setup.sh dev-env/slurm/entrypoint.sh dev-env/slurm/slurm.conf.in dev-env/slurm/slurmdbd.conf | sha256sum | cut -c1-12`
-export PBS_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/pbs/build.sh dev-env/pbs/setup.sh dev-env/pbs/entrypoint.sh | sha256sum | cut -c1-12`
+export SLURM_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/cluster/setup.sh | sha256sum | cut -c1-12`
+export PBS_HASH := `cat pyproject.toml dev-env/Containerfile dev-env/cluster/setup.sh | sha256sum | cut -c1-12`
 # The scheduler `just dev` and `just try` use: slurm or pbs.
 scheduler := env("JOBGATE_DEV_SCHEDULER", "slurm")
 versions := "3.11 3.12 3.13 3.14 3.15"
@@ -207,8 +207,10 @@ check: checks docs test
 
 # --- slurm ------------------------------------------------------------------
 #
-# A one-node Slurm that is also the submit host (dev-env/slurm/). jobgate runs
-# in it as the user "jobgate"; jane and joe are the users it submits for.
+# A one-node Slurm that is also the submit host: freva-service-config's
+# freva-dev-slurm plus jobgate (dev-env/Containerfile, dev-env/cluster/).
+# jobgate runs in it as the user "jobgate"; jane and joe are the users it
+# submits for.
 
 # Start the Slurm container (built on first use) and wait until it takes jobs
 [group('slurm')]
@@ -233,10 +235,10 @@ test-slurm *args: slurm-up
 
 # --- pbs --------------------------------------------------------------------
 #
-# A one-node OpenPBS that is also the submit host (dev-env/pbs/), like the
-# Slurm container: jobgate runs in it as "jobgate", for jane and joe.
+# A one-node OpenPBS that is also the submit host (freva-dev-pbs plus jobgate),
+# like the Slurm container: jobgate runs in it as "jobgate", for jane and joe.
 
-# Start the PBS container (built on first use, from source: a few minutes) and wait until it takes jobs
+# Start the PBS container (built on first use) and wait until it takes jobs
 [group('pbs')]
 pbs-up: engine
     mkdir -p "${JOBGATE_DEV_OUTPUT:-/tmp/jobgate}"
@@ -275,7 +277,7 @@ clean:
     #!/usr/bin/env bash
     set -euo pipefail
     {{ dc_all }} down
-    images=$({{ engine }} images --format '{{{{.Repository}}:{{{{.Tag}}' | grep -E '^localhost/jobgate-(dev|slurm):' || true)
+    images=$({{ engine }} images --format '{{{{.Repository}}:{{{{.Tag}}' | grep -E '^localhost/jobgate-(dev|slurm|pbs):' || true)
     [ -z "$images" ] || {{ engine }} rmi $images
     echo "dev images removed; 'just test' builds them again."
 

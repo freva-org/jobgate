@@ -87,11 +87,11 @@ jobs:
       - if: ${{ failure() }}
         run: $DC logs slurm
 
-  # A one-node OpenPBS in a container, built from source; the jobs API on it.
+  # A one-node OpenPBS in a container (freva-dev-pbs); the jobs API on it.
   pbs:
     name: PBS
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     env:
       DC: docker compose -f dev-env/compose.yaml --profile pbs
     steps:
