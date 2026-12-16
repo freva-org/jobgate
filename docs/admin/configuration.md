@@ -166,6 +166,10 @@ port = 7777
 public_url = "https://jobgate.example.org"
 database_url = "postgresql+asyncpg://jobgate@db.example.org/jobgate"
 mode = "multi-user"
+# Every job's environment: fixed, whatever the user's shell or the submit
+# host would give it.
+job_environment = { PATH = "/opt/freva/bin:/usr/bin:/bin" }
+audit_retention_days = 365         # unset: keep the audit log for ever
 
 [multi_user]
 allowed_groups = ["hpc-users"]
@@ -180,11 +184,18 @@ queues = ["shared"]                # requests may also choose these
 allowed_submit_options = ["qos", "constraint"]
 # commands = {sbatch = "/opt/slurm/bin/sbatch"}   # where not at the usual place
 
+# What jobs may run, by the name requests use: absolute paths on the nodes.
+[programs.freva-client]
+path = "/opt/freva/bin/freva-client"
+args_prefix = ["plugin"]           # only `freva-client plugin ...`
+
 # Services that may call jobgate.
 [callers.freva]
 token_sha256 = ["9c2b5783..."]     # from `jobgate caller-token --name freva`
 clients = ["freva"]                # the azp of the user tokens freva sends
 max_tokens_per_user = 20
+programs = ["freva-client"]        # the default
+environment = ["FREVA_RUN_TOKEN"]  # variables freva may set for its jobs
 
 # Identity providers jobgate trusts.
 [providers.dkrz]
@@ -200,6 +211,35 @@ audience = "api://jobgate"
 exchange = false                   # Entra ID: validate the token, no exchange
 user_claim = "onprem_sam_account_name"
 ```
+
+## What jobs may run
+
+A caller can only make a user run what the configuration names. Requests
+name a program, never a path:
+
+- `[programs.<name>]` gives each program's absolute `path`, on the nodes
+  the jobs run on, and optionally `args_prefix`, what its arguments must
+  start with.
+- Each caller's `programs` lists the names it may use; by default only
+  `freva-client`, which must then be defined. Anything else, another
+  caller's program, an absolute path, other arguments, is refused (403).
+- `job_environment` is set for every job (it must hold `PATH`), and
+  `job_unset_environment` is taken out of what the job inherits: by
+  default the variables that make a program load other code (`LD_*`,
+  `PYTHONPATH`, `BASH_ENV`, ...). A user's own `PATH`, from their shell
+  profile or the submit host, doesn't reach the program.
+- A caller's `environment` lists the variables its requests may set, such
+  as a run token. jobgate refuses to start with one that decides what runs
+  (`PATH`, `LD_*`, `PYTHON*`, `BASH_ENV`, ...), the scheduler's own
+  (`SLURM_*`, `PBS_*`, ...) or one of `job_environment`.
+
+This keeps a caller (or anyone with its token) from running anything but
+its program as a user. It doesn't protect a job from its own user: the
+job runs as them, and they can do with it what they can with any of their
+processes. What a job reports back is the user's word.
+
+For development, a caller's `allow_any_command = true` lets requests run
+any program by absolute path; `jobgate serve` refuses it without `--dev`.
 
 ## Required claims
 

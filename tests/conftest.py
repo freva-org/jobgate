@@ -20,6 +20,7 @@ from py_oidc_auth import OIDCAuth
 from reflow.executors.util import CommandResult, ExecutorError
 
 from jobgate.app import create_app
+from jobgate.audit import AuditEvent
 from jobgate.config import Settings
 from jobgate.db import create_engine
 from jobgate.identity import SystemUser, lookup_system_user
@@ -95,6 +96,24 @@ ENTRA = Issuer("entra")  # validates only
 ROGUE = Issuer("rogue")  # trusted by nobody
 
 
+#: Programs at their usual paths, for the live tests in the dev containers.
+LIVE_PROGRAMS = {
+    name: {"path": f"/usr/bin/{name}"}
+    for name in ("sh", "id", "sleep", "true", "false", "hostname")
+}
+
+
+def running(*programs: str) -> dict[str, Any]:
+    """Settings overrides that let freva run *programs* (from `LIVE_PROGRAMS`)."""
+    callers = make_settings().model_dump()["callers"]
+    callers["freva"]["programs"] = list(programs)
+    callers["claw"]["programs"] = []
+    return {
+        "programs": {name: LIVE_PROGRAMS[name] for name in programs},
+        "callers": callers,
+    }
+
+
 def make_settings(**overrides: Any) -> Settings:
     """Settings with two callers and two providers (one without exchange)."""
     values: dict[str, Any] = {
@@ -104,8 +123,20 @@ def make_settings(**overrides: Any) -> Settings:
                 "token_sha256": [sha256(FREVA_TOKEN)],
                 "clients": ["freva"],
                 "max_tokens_per_user": 3,
+                "environment": ["FREVA_RUN_TOKEN"],
             },
-            "claw": {"token_sha256": [sha256(CLAW_TOKEN)], "clients": ["climateclaw"]},
+            "claw": {
+                "token_sha256": [sha256(CLAW_TOKEN)],
+                "clients": ["climateclaw"],
+                "programs": ["python"],
+            },
+        },
+        "programs": {
+            "freva-client": {
+                "path": "/opt/freva/bin/freva-client",
+                "args_prefix": ["plugin"],
+            },
+            "python": {"path": "/usr/bin/python3"},
         },
         "providers": {
             "kc": {
@@ -271,6 +302,14 @@ class Harness:
 
     def headers(self, bearer: str, caller: str = FREVA_TOKEN) -> dict[str, str]:
         return {**self.caller(caller), "Authorization": f"Bearer {bearer}"}
+
+    def audit(self, **filters: Any) -> list[AuditEvent]:
+        """Return the app's audit entries, oldest first."""
+        log = self.client.app.state.gateway.audit
+        events: list[AuditEvent] = self.client.blocking_portal.call(
+            lambda: log.entries(**filters)
+        )
+        return events
 
     def new_token(self, **body: Any) -> dict[str, Any]:
         response = self.client.post(

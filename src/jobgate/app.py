@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import msgspec
 from litestar import Litestar, Request, Response, delete, get, post
@@ -33,11 +33,12 @@ from reflow.executors.util import Runner
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from . import __version__
+from .audit import AuditLog, event_for
 from .callers import CALLER_HEADER, authenticate_caller
 from .config import Settings, settings_of
 from .db import create_engine, migrate
 from .errors import GatewayError
-from .identity import SystemUser, check_system_user, lookup_system_user
+from .identity import Identity, SystemUser, check_system_user, lookup_system_user
 from .jobs import Jobs
 from .jobstate import is_final, outcome
 from .jobstore import JobRecord, JobStore
@@ -71,6 +72,7 @@ class Gateway:
     authenticator: Authenticator
     store: TokenStore
     jobs: Jobs
+    audit: AuditLog
     clock: Callable[[], datetime]
     system_users: Callable[[str], SystemUser | None]
 
@@ -169,6 +171,56 @@ async def token_owner(request: Request[object, object, State]) -> TokenRecord:
     return await gw.store.authenticate(bearer(request), caller, gw.clock())
 
 
+async def audit(
+    request: Request[object, object, State],
+    action: str,
+    *,
+    error: GatewayError | None = None,
+    identity: Identity | None = None,
+    caller: str | None = None,
+    detail: dict[str, Any] | None = None,
+    **fields: str | None,
+) -> None:
+    """Write *action* to the audit log: done, or refused with *error*.
+
+    Only once the caller is known: a request without a valid caller token
+    is turned away before anything is looked at, and not written down
+    (scanners would fill the table).
+    """
+    gw = gateway(request)
+    entry = dict(detail or {})
+    outcome: Literal["ok", "refused", "failed"] = "ok"
+    if error is not None:
+        outcome = "failed" if error.status_code >= 500 else "refused"
+        entry.update(status=error.status_code, reason=error.detail)
+    client = request.client.host if request.client else None
+    await gw.audit.record(
+        event_for(
+            action,
+            outcome,
+            gw.clock(),
+            identity=identity,
+            caller=caller,
+            client=client,
+            detail=entry,
+            **fields,
+        )
+    )
+
+
+def job_detail(data: JobRequest) -> dict[str, Any]:
+    """Return what the audit log keeps of *data*: no environment values."""
+    return {
+        "program": data.program,
+        "args": data.args,
+        "environment": sorted(data.environment),
+        "name": data.name,
+        "queue": data.queue,
+        "account": data.account,
+        "workdir": data.workdir,
+    }
+
+
 # --- handlers ------------------------------------------------------------------
 
 
@@ -243,7 +295,33 @@ async def create_token(
     """
     gw = gateway(request)
     caller = caller_of(request, gw)
-    identity = await gw.authenticator.identify(bearer(request), caller)
+    identity: Identity | None = None
+    detail = {"label": data.label}
+    try:
+        identity = await gw.authenticator.identify(bearer(request), caller)
+        info, token = await _make_token(gw, identity, data)
+    except GatewayError as exc:
+        await audit(
+            request,
+            "token.create",
+            error=exc,
+            identity=identity,
+            caller=caller,
+            detail=detail,
+        )
+        raise
+    detail["expires_at"] = info.expires_at.isoformat()
+    await audit(
+        request, "token.create", identity=identity, token_id=info.id, detail=detail
+    )
+    return NewTokenInfo(**msgspec.structs.asdict(info), token=token)
+
+
+async def _make_token(
+    gw: Gateway, identity: Identity, data: TokenRequest
+) -> tuple[TokenInfo, str]:
+    """Make a gateway token for *identity*: its description and secret."""
+    caller = identity.caller
     if gw.settings.mode == "multi-user":
         check_system_user(gw.system_users(identity.user), gw.settings.multi_user)
     now = gw.clock()
@@ -268,8 +346,7 @@ async def create_token(
     record = await gw.store.add(
         token, identity, label=data.label, created_at=now, expires_at=expires_at
     )
-    info = token_info(record)
-    return NewTokenInfo(**msgspec.structs.asdict(info), token=token.token)
+    return token_info(record), token.token
 
 
 @get(
@@ -306,9 +383,25 @@ async def revoke_token(
     The one presented (to log out), or another.
     """
     gw = gateway(request)
-    owner = await token_owner(request)
-    if not await gw.store.revoke(token_id, owner.identity, gw.clock()):
-        raise GatewayError(404, "No such token.")
+    caller = caller_of(request, gw)
+    identity: Identity | None = None
+    try:
+        identity = (
+            await gw.store.authenticate(bearer(request), caller, gw.clock())
+        ).identity
+        if not await gw.store.revoke(token_id, identity, gw.clock()):
+            raise GatewayError(404, "No such token.")
+    except GatewayError as exc:
+        await audit(
+            request,
+            "token.revoke",
+            error=exc,
+            identity=identity,
+            caller=caller,
+            token_id=token_id,
+        )
+        raise
+    await audit(request, "token.revoke", identity=identity, token_id=token_id)
 
 
 @post(
@@ -324,12 +417,37 @@ async def submit_job(
 ) -> JobInfo:
     """Submit a job for the user of the gateway token.
 
-    Only ``command`` is required; everything else has a default. The answer
+    Only ``program`` is required; everything else has a default. The answer
     is the job, with jobgate's ``id`` to follow it by.
     """
     gw = gateway(request)
-    owner = await token_owner(request)
-    return job_info(await gw.jobs.submit(owner.identity, data), gw)
+    caller = caller_of(request, gw)
+    identity: Identity | None = None
+    detail = job_detail(data)
+    try:
+        identity = (
+            await gw.store.authenticate(bearer(request), caller, gw.clock())
+        ).identity
+        record = await gw.jobs.submit(identity, data)
+    except GatewayError as exc:
+        await audit(
+            request,
+            "job.submit",
+            error=exc,
+            identity=identity,
+            caller=caller,
+            detail=detail,
+        )
+        raise
+    await audit(
+        request,
+        "job.submit",
+        identity=identity,
+        job_id=record.id,
+        scheduler_job_id=record.scheduler_job_id,
+        detail=detail,
+    )
+    return job_info(record, gw)
 
 
 @get(
@@ -393,8 +511,31 @@ async def cancel_job(
     end it. Cancelling a job that has ended does nothing.
     """
     gw = gateway(request)
-    owner = await token_owner(request)
-    return job_info(await gw.jobs.cancel(owner.identity, job_id), gw)
+    caller = caller_of(request, gw)
+    identity: Identity | None = None
+    try:
+        identity = (
+            await gw.store.authenticate(bearer(request), caller, gw.clock())
+        ).identity
+        record = await gw.jobs.cancel(identity, job_id)
+    except GatewayError as exc:
+        await audit(
+            request,
+            "job.cancel",
+            error=exc,
+            identity=identity,
+            caller=caller,
+            job_id=job_id,
+        )
+        raise
+    await audit(
+        request,
+        "job.cancel",
+        identity=identity,
+        job_id=record.id,
+        scheduler_job_id=record.scheduler_job_id,
+    )
+    return job_info(record, gw)
 
 
 def on_gateway_error(
@@ -453,6 +594,7 @@ def create_app(
             home=str(Path.home()) if home is None else home,
             runner=runner,
         ),
+        audit=AuditLog(db, retention_days=settings.audit_retention_days),
         clock=clock,
         system_users=system_users,
     )
@@ -461,6 +603,7 @@ def create_app(
     async def lifespan(app: Litestar) -> AsyncIterator[None]:
         if settings.migrate_on_start:
             await migrate(db)
+        await gw.audit.purge(clock())
         try:
             yield
         finally:

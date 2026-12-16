@@ -107,6 +107,7 @@ types:
 docs-serve *args:
     python -m jobgate openapi --output docs/reference/openapi.json
     python -m jobgate.settingsdoc docs/admin/settings.md
+    python -m jobgate.llmsdoc docs
     exec zensical serve --dev-addr 127.0.0.1:8000 --external-origin http://docs.localhost:${JOBGATE_DEV_PORT:-9999} "$@"
 
 # Spell-check and build the docs into site/ (warnings fail the build)
@@ -114,4 +115,6 @@ docs-serve *args:
 docs: spell
     python -m jobgate openapi --output docs/reference/openapi.json
     python -m jobgate.settingsdoc docs/admin/settings.md
+    python -m jobgate.llmsdoc docs
     zensical build --strict --clean
+    install -D -m 0644 skills/jobgate/SKILL.md site/skills/jobgate/SKILL.md

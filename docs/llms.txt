@@ -1,0 +1,30 @@
+# jobgate
+
+> An HTTP API on an HPC submit host that submits, cancels and queries workload-manager jobs (Slurm, PBS, LSF, Grid Engine, Flux) on behalf of users. Services (callers, such as freva-rest) authenticate with a server token and act for users with gateway tokens.
+
+Every API request needs two credentials: the caller's token in the `Jobgate-Caller-Token` header and a gateway token as `Authorization: Bearer`. Jobs run only programs the gateway names, by name, with the arguments and environment variables it allows. A running gateway serves its own API reference at `/api/docs` and describes itself at `/.well-known/jobgate`.
+
+- [The whole guide in one file](https://freva-org.github.io/jobgate/llms-full.txt): everything below that matters for using and running jobgate
+- [Agent skill](https://freva-org.github.io/jobgate/skills/jobgate/SKILL.md): how an agent calls jobgate, as a SKILL.md
+
+## Using jobgate (callers)
+
+- [Submitting jobs](https://freva-org.github.io/jobgate/http-api/): credentials, gateway tokens, submitting, following and cancelling jobs, errors
+- [API reference](https://freva-org.github.io/jobgate/reference/index.html): every endpoint and field (rendered OpenAPI)
+- [OpenAPI schema](https://freva-org.github.io/jobgate/reference/openapi.json): the same, as JSON
+
+## Running jobgate (admins)
+
+- [Installation](https://freva-org.github.io/jobgate/admin/install/): installing the package
+- [Configuration](https://freva-org.github.io/jobgate/admin/configuration/): settings, secrets, what jobs may run, identity providers
+- [Multi-user mode](https://freva-org.github.io/jobgate/admin/multi-user/): running jobs as the user through sudo
+- [Schedulers](https://freva-org.github.io/jobgate/admin/schedulers/): Slurm, PBS, LSF, Grid Engine, Flux
+- [Operations](https://freva-org.github.io/jobgate/admin/operations/): upgrades, tokens, database, audit log, logs and health
+- [Settings reference](https://freva-org.github.io/jobgate/admin/settings/): every setting, three ways
+- [Web server and TLS](https://freva-org.github.io/jobgate/admin/webserver/): TLS, reverse proxies
+- [systemd](https://freva-org.github.io/jobgate/admin/systemd/): the units
+
+## Optional
+
+- [Python reference](https://freva-org.github.io/jobgate/api/): jobgate's modules
+- [Source](https://github.com/freva-org/jobgate)

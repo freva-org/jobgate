@@ -48,13 +48,15 @@ Every request under `/api` carries two:
    ```
 
 2. **Submit**: `POST /api/v1/jobs` with the caller token and the gateway
-   token. Only `command` is required; it runs without a shell.
+   token. Only `program` is required: one of those the gateway lets the
+   caller run, by name. Its arguments run without a shell.
 
    ```sh
    curl -X POST {EXAMPLE_URL}/api/v1/jobs \\
      -H "{CALLER_HEADER}: $CALLER_TOKEN" -H "Authorization: Bearer $JG_TOKEN" \\
      -H "Content-Type: application/json" \\
-     -d '{{"command": ["python", "plugin.py", "--year", "2020"],
+     -d '{{"program": "freva-client", "args": ["plugin", "run", "pca"],
+          "environment": {{"FREVA_RUN_TOKEN": "frt_..."}},
           "name": "freva-plugin", "cpus": 4, "mem": "8G", "time": "02:00:00",
           "queue": "compute", "workdir": "/work/ab1234/run-01",
           "output": "logs/%j.out"}}'

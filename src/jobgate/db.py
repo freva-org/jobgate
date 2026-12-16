@@ -7,7 +7,7 @@ from typing import Any
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import DateTime, Index, String, TypeDecorator
+from sqlalchemy import JSON, DateTime, Index, Integer, String, TypeDecorator
 from sqlalchemy.engine import Connection, Dialect
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -91,6 +91,34 @@ class Job(Base):
     __table_args__ = (
         Index("ix_jobs_owner", "issuer", "subject", "caller", "submitted_at"),
         Index("ix_jobs_scheduler_job", "scheduler", "scheduler_job_id"),
+    )
+
+
+class AuditEntry(Base):
+    """One thing someone did, or was refused: written once, never changed.
+
+    See `jobgate.audit`.
+    """
+
+    __tablename__ = "audit"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime())
+    action: Mapped[str] = mapped_column(String(32))
+    outcome: Mapped[str] = mapped_column(String(16))
+    caller: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    username: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    issuer: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    token_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    job_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    scheduler_job_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    client: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[dict[str, Any]] = mapped_column(JSON())
+
+    __table_args__ = (
+        Index("ix_audit_at", "at"),
+        Index("ix_audit_user", "username", "at"),
     )
 
 

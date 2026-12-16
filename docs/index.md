@@ -16,6 +16,13 @@ provider says.
     every field. A running gateway serves the same reference at
     `/api/docs`.
 
+!!! tip "For AI agents"
+    [llms.txt](llms.txt) indexes these docs, [llms-full.txt](llms-full.txt)
+    is the guide in one file, and
+    [the jobgate skill](https://freva-org.github.io/jobgate/skills/jobgate/SKILL.md)
+    (`skills/jobgate/SKILL.md` in the repository) tells an agent how to call
+    jobgate.
+
 ## How a caller gets a token for a user
 
 Every request carries two credentials: the caller's **server token** in the

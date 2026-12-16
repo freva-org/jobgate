@@ -70,6 +70,84 @@ CONFIG_ENV = "JOBGATE_CONFIG"
 SECRETS_ENV = "JOBGATE_SECRETS_DIR"
 CREDENTIALS_ENV = "CREDENTIALS_DIRECTORY"
 
+#: What an environment variable's name may look like.
+ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+#: Variables no request may set, whatever the configuration says: they
+#: decide which programs and libraries run (or how the shell starts), or
+#: they are the scheduler's own.
+PROTECTED_ENV = frozenset(
+    {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "IFS", "ENV", "BASH_ENV", "CDPATH"}
+    | {"PERL5LIB", "PERLLIB", "PERL5OPT", "RUBYLIB", "RUBYOPT", "NODE_OPTIONS"}
+    | {"TMPDIR", "GCONV_PATH", "LOCPATH", "HOSTALIASES", "MALLOC_CHECK_"}
+)
+PROTECTED_ENV_PREFIXES = (
+    "LD_",
+    "DYLD_",
+    "PYTHON",
+    "BASH_FUNC_",
+    "SLURM_",
+    "SBATCH_",
+    "PBS_",
+    "LSB_",
+    "LSF_",
+    "SGE_",
+    "FLUX_",
+)
+
+#: What every job leaves out of the environment it inherits, by default:
+#: what makes a program load other code than its own.
+DEFAULT_UNSET_ENV = [
+    "LD_PRELOAD",
+    "LD_LIBRARY_PATH",
+    "LD_AUDIT",
+    "PYTHONPATH",
+    "PYTHONHOME",
+    "PYTHONSTARTUP",
+    "PYTHONUSERBASE",
+    "PYTHONINSPECT",
+    "BASH_ENV",
+    "ENV",
+    "PERL5LIB",
+    "PERL5OPT",
+]
+
+
+def protected_env(name: str) -> bool:
+    """Whether no request may ever set the environment variable *name*."""
+    upper = name.upper()
+    return upper in PROTECTED_ENV or upper.startswith(PROTECTED_ENV_PREFIXES)
+
+
+def _env_names(names: list[str], what: str) -> list[str]:
+    for name in names:
+        if not ENV_NAME.fullmatch(name):
+            raise ValueError(f"{what}: {name!r} is no environment variable name")
+    return names
+
+
+class ProgramConfig(BaseModel):
+    """A program callers may run as jobs, under a name."""
+
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    path: str
+    """Its absolute path, on the nodes the jobs run on. Requests name the
+    program, never a path: nothing earlier in a user's ``PATH`` can stand
+    in for it."""
+
+    args_prefix: list[str] = []
+    """What its arguments must start with, e.g. ``["plugin"]``: then
+    ``freva-client plugin ...`` may run, ``freva-client databrowser ...``
+    not."""
+
+    @field_validator("path")
+    @classmethod
+    def _absolute(cls, path: str) -> str:
+        if not PurePosixPath(path).is_absolute():
+            raise ValueError(f"{path!r}: give an absolute path")
+        return path
+
 
 class CallerConfig(BaseModel):
     """A service that may call the gateway, such as freva-rest."""
@@ -89,6 +167,32 @@ class CallerConfig(BaseModel):
 
     max_tokens_per_user: int = Field(20, ge=1)
     """Live gateway tokens one user may hold through this caller."""
+
+    programs: list[str] = ["freva-client"]
+    """The programs (names in ``[programs]``) this caller may run as jobs."""
+
+    environment: list[str] = []
+    """Environment variables this caller's requests may set for a job, e.g.
+    ``["FREVA_RUN_TOKEN"]`` for a token the job sends its output with.
+    Never one that decides what runs (``PATH``, ``LD_*``, ``PYTHON*``,
+    ...), nor the scheduler's own, nor one of ``job_environment``."""
+
+    allow_any_command: bool = False
+    """Let requests run any program, by absolute path, not only
+    ``programs``. Development only: ``jobgate serve`` refuses it without
+    ``--dev``."""
+
+    @field_validator("environment")
+    @classmethod
+    def _settable(cls, names: list[str]) -> list[str]:
+        _env_names(names, "environment")
+        for name in names:
+            if protected_env(name):
+                raise ValueError(
+                    f"environment: requests may never set {name!r}: it decides "
+                    "what runs, or it is the scheduler's"
+                )
+        return names
 
     @model_validator(mode="after")
     def _digests(self) -> CallerConfig:
@@ -325,6 +429,23 @@ class Settings(BaseSettings):
     """How long to keep asking about a job that ended before the scheduler's
     accounting said why."""
 
+    programs: dict[str, ProgramConfig] = {}
+    """Programs jobs may run, by the name requests use: e.g.
+    ``[programs.freva-client]`` with ``path`` and ``args_prefix``. Each
+    caller lists the ones it may run (default: ``freva-client``)."""
+
+    job_environment: dict[str, str] = {"PATH": "/usr/local/bin:/usr/bin:/bin"}
+    """Variables every job gets, whatever it inherits from the submitting
+    process or the user's shell, and that no request can change."""
+
+    job_unset_environment: list[str] = DEFAULT_UNSET_ENV
+    """Variables every job leaves out of what it inherits: by default those
+    that make a program load other code than its own (``LD_PRELOAD``,
+    ``PYTHONPATH``, ...). The scheduler's own (``SLURM_*``, ...) stay."""
+
+    audit_retention_days: int | None = Field(None, ge=1)
+    """Delete audit entries older than this many days; unset: keep them."""
+
     callers: dict[str, CallerConfig] = {}
     """Services that may call the gateway, by name."""
 
@@ -361,7 +482,35 @@ class Settings(BaseSettings):
                 owners[client] = name
         if self.mode == "multi-user" and not self.multi_user.allowed_groups:
             raise ValueError("multi-user mode needs multi_user.allowed_groups")
+        _env_names(list(self.job_environment), "job_environment")
+        _env_names(self.job_unset_environment, "job_unset_environment")
+        if "PATH" not in self.job_environment:
+            raise ValueError(
+                "job_environment needs PATH: what jobs find their programs by"
+            )
+        for name, caller in self.callers.items():
+            unknown = [p for p in caller.programs if p not in self.programs]
+            if unknown:
+                raise ValueError(
+                    f"callers.{name}.programs: {', '.join(unknown)} not in "
+                    f"[programs]; define it, e.g. [programs.{unknown[0]}] with "
+                    "its path"
+                )
+            fixed = sorted(set(caller.environment) & set(self.job_environment))
+            if fixed:
+                raise ValueError(
+                    f"callers.{name}.environment: {', '.join(fixed)} is set by "
+                    "job_environment; requests can't change it"
+                )
         return self
+
+    def dev_only(self) -> list[str]:
+        """Return the settings only ``--dev`` allows, as messages."""
+        return [
+            f"callers.{name}.allow_any_command lets requests run any program"
+            for name, caller in self.callers.items()
+            if caller.allow_any_command
+        ]
 
     @property
     def refresh_policy(self) -> RefreshPolicy:
@@ -454,6 +603,10 @@ def _with_sources(toml: Path | None, secrets: Path | None) -> type[Settings]:
 
 class UnsafeFileError(Exception):
     """A config or secrets file that others may read, refused outside dev mode."""
+
+
+class DevOnlyError(Exception):
+    """A setting for development only, refused without ``--dev``."""
 
 
 #: The flag that lets a config or secrets file others may read through.
@@ -593,6 +746,9 @@ def load_settings(
     UnsafeFileError
         If others may read the TOML file or a file in the secrets
         directory, and *argv* has no ``--dev``.
+    DevOnlyError
+        If a setting is for development only (`Settings.dev_only`), and
+        *argv* has no ``--dev``.
 
     """
     dev, argv = split_dev_flag(argv)
@@ -611,4 +767,10 @@ def load_settings(
     cli: CliSettingsSource[Settings] = CliSettingsSource(
         cls, cli_prog_name=f"{prog} [--config FILE] [--secrets-dir DIR] [--dev]"
     )
-    return CliApp.run(cls, cli_args=rest, cli_settings_source=cli)
+    settings = CliApp.run(cls, cli_args=rest, cli_settings_source=cli)
+    problems = [] if dev else settings.dev_only()
+    if problems:
+        raise DevOnlyError(
+            "; ".join(problems) + f": for development only ({DEV_FLAG} allows it)"
+        )
+    return settings

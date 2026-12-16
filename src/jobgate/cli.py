@@ -6,12 +6,13 @@
     jobgate serve [--config FILE] [OPTIONS]    run the API
     jobgate migrate [--config FILE] [OPTIONS]  bring the database up to date
     jobgate config [--config FILE] [OPTIONS]   show the effective settings
+    jobgate audit [--config FILE] [FILTERS]    show the audit log (JSON lines)
     jobgate caller-token [--name NAME]         make a caller's server token
     jobgate openapi [--output FILE]            write the OpenAPI schema (JSON)
 
-``jobgate serve --help`` lists every setting. serve, migrate and config
-refuse a configuration or secrets file that others may read; ``--dev`` lets
-it through, for development only.
+``jobgate serve --help`` lists every setting; ``jobgate audit --help`` the
+filters. serve, migrate, config and audit refuse a configuration or secrets
+file that others may read; ``--dev`` lets it through, for development only.
 """
 
 from __future__ import annotations
@@ -23,21 +24,24 @@ import ipaddress
 import json
 import logging
 import os
+import shutil
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
 from . import __version__
-from .config import Settings, UnsafeFileError, load_settings
+from .audit import ACTIONS, AuditLog, entry_line
+from .config import DevOnlyError, Settings, UnsafeFileError, load_settings
 from .db import create_engine, migrate
 from .init import Choices, check_config, render_config
 from .schedulers import SCHEDULERS
 from .tokens import new_caller_token
 
-COMMANDS = ("init", "serve", "migrate", "config", "caller-token", "openapi")
+COMMANDS = ("init", "serve", "migrate", "config", "audit", "caller-token", "openapi")
 
 
 def is_loopback(host: str) -> bool:
@@ -163,6 +167,92 @@ def run_migrations(settings: Settings) -> int:
     return 0
 
 
+def parse_when(text: str, now: datetime) -> datetime:
+    """Read a time for ``--since`` or ``--until``.
+
+    ISO 8601 (without a time zone: UTC), or ``7d``, ``12h``, ``30m`` ago.
+    """
+    units = {"d": "days", "h": "hours", "m": "minutes"}
+    if text[-1:] in units and text[:-1].isdigit():
+        return now - timedelta(**{units[text[-1]]: int(text[:-1])})
+    try:
+        when = datetime.fromisoformat(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"{text!r}: give an ISO time (2026-12-01, 2026-12-01T12:00) or 7d, 12h, 30m"
+        ) from exc
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
+
+
+def audit_parser(now: datetime) -> argparse.ArgumentParser:
+    """Return the parser of ``jobgate audit``'s own options."""
+    parser = argparse.ArgumentParser(
+        prog="jobgate audit",
+        description="Show the audit log, oldest first, one JSON object a line. "
+        "Settings options (--config FILE, ...) as for serve.",
+        add_help=False,
+    )
+    parser.add_argument("-h", "--help", action="store_true")
+
+    def when(text: str) -> datetime:
+        return parse_when(text, now)
+
+    parser.add_argument("--since", type=when, help="from then (ISO time, or 7d, 12h)")
+    parser.add_argument("--until", type=when, help="before then")
+    parser.add_argument("--user", help="only this user")
+    parser.add_argument("--caller", help="only through this caller")
+    parser.add_argument("--action", choices=ACTIONS, help="only this action")
+    parser.add_argument(
+        "--outcome", choices=("ok", "refused", "failed"), help="only this outcome"
+    )
+    parser.add_argument("--limit", type=int, default=1000, help="the newest N (1000)")
+    parser.add_argument(
+        "--purge",
+        action="store_true",
+        help="delete entries older than audit_retention_days first",
+    )
+    return parser
+
+
+def show_audit(argv: Sequence[str], *, now: datetime | None = None) -> int:
+    """Print audit entries that match the filters in *argv*."""
+    now = now or datetime.now(UTC)
+    parser = audit_parser(now)
+    args, rest = parser.parse_known_args(list(argv))
+    if args.help:
+        parser.print_help()
+        return 0
+    try:
+        settings = load_settings(rest, prog="jobgate audit")
+    except (FileNotFoundError, UnsafeFileError, DevOnlyError) as exc:
+        print(f"jobgate: {exc}", file=sys.stderr)
+        return 2
+
+    async def run() -> list[str]:
+        engine = create_engine(settings.database_url)
+        try:
+            log = AuditLog(engine, retention_days=settings.audit_retention_days)
+            if args.purge:
+                removed = await log.purge(now)
+                print(f"deleted {removed} old entries", file=sys.stderr)
+            events = await log.entries(
+                since=args.since,
+                until=args.until,
+                user=args.user,
+                action=args.action,
+                caller=args.caller,
+                outcome=args.outcome,
+                limit=args.limit,
+            )
+            return [entry_line(event) for event in events]
+        finally:
+            await engine.dispose()
+
+    for line in asyncio.run(run()):
+        print(line)
+    return 0
+
+
 def caller_token(argv: Sequence[str]) -> int:
     """Print a new caller server token and the line for the configuration."""
     parser = argparse.ArgumentParser(
@@ -250,6 +340,20 @@ def init_parser() -> argparse.ArgumentParser:
         metavar="CLIENT",
         help="the caller's OIDC client id (azp); repeat for several",
     )
+    caller.add_argument(
+        "--caller-env",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="an environment variable the caller may set for its jobs, e.g. "
+        "FREVA_RUN_TOKEN; repeat for several",
+    )
+    caller.add_argument(
+        "--freva-client",
+        metavar="PATH",
+        help="freva-client's absolute path on the nodes jobs run on (default: "
+        "where it is here, else /usr/local/bin/freva-client)",
+    )
     return parser
 
 
@@ -286,6 +390,16 @@ def init_choices(args: argparse.Namespace) -> tuple[Choices, str | None]:
             "token_sha256": [digest],
             "clients": args.caller_client or [args.caller],
         }
+        if args.caller_env:
+            choices.caller_values["environment"] = args.caller_env
+    if args.caller or args.freva_client:
+        # A caller runs freva-client by default: it must be defined.
+        path = (
+            args.freva_client
+            or shutil.which("freva-client")
+            or "/usr/local/bin/freva-client"
+        )
+        choices.programs = {"freva-client": {"path": path, "args_prefix": ["plugin"]}}
     return choices, token
 
 
@@ -384,9 +498,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return init(rest)
     if command == "openapi":
         return write_openapi(rest)
+    if command == "audit":
+        return show_audit(rest)
     try:
         settings = load_settings(rest, prog=f"jobgate {command}")
-    except (FileNotFoundError, UnsafeFileError) as exc:
+    except (FileNotFoundError, UnsafeFileError, DevOnlyError) as exc:
         print(f"jobgate: {exc}", file=sys.stderr)
         return 2
     if command == "serve":

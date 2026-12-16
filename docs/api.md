@@ -30,6 +30,10 @@
 
 ::: jobgate.jobstore
 
+## Audit
+
+::: jobgate.audit
+
 ## Command line
 
 ::: jobgate.cli

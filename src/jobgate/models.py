@@ -96,23 +96,52 @@ _NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 _SCHEDULER_WORD = Annotated[str, Meta(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$")]
 
 
+_ENV_NAME = Annotated[str, Meta(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", max_length=128)]
+_ENV_VALUE = Annotated[str, Meta(max_length=8192, pattern=r"^[^\x00]*$")]
+
+
 class JobRequest(Struct, kw_only=True, forbid_unknown_fields=True):
     """Body of ``POST /api/v1/jobs``: what to run, and with what.
 
-    Only ``command`` is required. Resources use reflow's words, which mean
+    Only ``program`` is required. Resources use reflow's words, which mean
     the same on every scheduler.
     """
 
-    command: Annotated[
-        list[_ARGUMENT],
+    program: Annotated[
+        str,
         Meta(
             min_length=1,
-            description="The program and its arguments. Run as given, without "
-            "a shell: no pipes, redirections or variables. For those, run a "
-            "script.",
-            examples=[["python", "/work/ab1234/plugin.py", "--year", "2020"]],
+            max_length=4096,
+            pattern=r"^[^\x00\n]*$",
+            description="The program to run, by its name in the gateway's "
+            "configuration, from those this caller may run (by default only "
+            "``freva-client``). The gateway runs it by its configured absolute "
+            "path, never by one in the request.",
+            examples=["freva-client"],
         ),
     ]
+    args: Annotated[
+        list[_ARGUMENT],
+        Meta(
+            max_length=1024,
+            description="The program's arguments. Passed as given, without a "
+            "shell: no pipes, redirections or variables. The gateway may "
+            "require them to start a certain way (e.g. ``plugin``).",
+            examples=[["plugin", "run", "pca", "--year", "2020"]],
+        ),
+    ] = []
+    environment: Annotated[
+        dict[_ENV_NAME, _ENV_VALUE],
+        Meta(
+            max_length=64,
+            description="Variables to set for the job, from those the gateway "
+            "lets this caller set (e.g. a token the job reports with). Never "
+            "``PATH`` or anything else that decides what runs. The value ends "
+            "up in the scheduler's record of the job: use short-lived, "
+            "narrow tokens.",
+            examples=[{"FREVA_RUN_TOKEN": "frt_..."}],
+        ),
+    ] = {}
     name: Annotated[
         str,
         Meta(

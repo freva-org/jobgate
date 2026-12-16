@@ -74,9 +74,11 @@ def test_every_api_route_names_its_credentials() -> None:
 
 def test_job_request_schema() -> None:
     schema = openapi_document()["components"]["schemas"]["JobRequest"]
-    assert schema["required"] == ["command"]
+    assert schema["required"] == ["program"]
     assert list(schema["properties"]) == [
-        "command",
+        "program",
+        "args",
+        "environment",
         "name",
         "cpus",
         "mem",

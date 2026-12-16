@@ -9,7 +9,11 @@ from conftest import KC, AppFactory, Harness
 
 from jobgate.identity import SystemUser
 
-JOB = {"command": ["python", "plugin.py", "--year", "2020"], "name": "plugin"}
+JOB = {
+    "program": "freva-client",
+    "args": ["plugin", "run", "pca", "--year", "2020"],
+    "name": "plugin",
+}
 
 
 def token_for(gw: Harness, user: str = "jane") -> str:
@@ -57,7 +61,12 @@ def test_submit(gw: Harness) -> None:
     assert sbatch[0] == "/usr/bin/sbatch"  # single-user: no sudo
     assert job["scheduler_job_id"] == "1001"
     assert sbatch[sbatch.index("--chdir") + 1] == "/home/jobgate"
-    assert sbatch[-2:] == ["--wrap", "python plugin.py --year 2020"]
+    wrap = sbatch[sbatch.index("--wrap") + 1]
+    assert wrap.startswith("/usr/bin/env -u LD_PRELOAD ")
+    assert wrap.endswith(
+        " PATH=/usr/local/bin:/usr/bin:/bin /opt/freva/bin/freva-client "
+        "plugin run pca --year 2020"
+    )
 
 
 def test_submit_with_paths_and_resources(gw: Harness) -> None:
@@ -124,8 +133,8 @@ def test_account_is_fixed_in_single_user_mode(gw: Harness) -> None:
 @pytest.mark.parametrize(
     ("body", "complaint"),
     [
-        pytest.param({"command": []}, "command", id="no-command"),
-        pytest.param({"command": ["python", ""]}, "command", id="empty-arg"),
+        pytest.param({"program": ""}, "program", id="no-program"),
+        pytest.param({"args": ["plugin", ""]}, "args", id="empty-arg"),
         pytest.param({"name": "a b"}, "name", id="name"),
         pytest.param({"cpus": 0}, "cpus", id="cpus"),
         pytest.param({"mem": "lots"}, "mem", id="mem"),
@@ -311,3 +320,100 @@ def test_unknown_job(gw: Harness) -> None:
     token = token_for(gw)
     for method in (gw.client.get, gw.client.delete):
         assert method("/api/v1/jobs/nope", headers=gw.headers(token)).status_code == 404
+
+
+# --- what may run, and the audit log ----------------------------------------------
+
+
+def test_program_not_allowed(gw: Harness) -> None:
+    token = token_for(gw)
+    response = gw.client.post(
+        "/api/v1/jobs",
+        headers=gw.headers(token),
+        json={**JOB, "program": "python", "args": ["-c", "print(1)"]},
+    )
+    assert response.status_code == 403
+    assert "may: freva-client" in response.json()["detail"]
+    assert gw.slurm.ran("sbatch") == []
+    [entry] = gw.audit(action="job.submit")
+    assert (entry.outcome, entry.user, entry.caller) == ("refused", "jane", "freva")
+    assert entry.detail["program"] == "python" and entry.detail["status"] == 403
+
+
+def test_run_token_reaches_the_job_but_not_the_audit_log(gw: Harness) -> None:
+    job = submit(gw, token_for(gw), environment={"FREVA_RUN_TOKEN": "frt_secret"})
+    [sbatch] = gw.slurm.ran("sbatch")
+    assert "FREVA_RUN_TOKEN=frt_secret" in sbatch[sbatch.index("--wrap") + 1]
+    [entry] = gw.audit(action="job.submit")
+    assert entry.outcome == "ok" and entry.job_id == job["id"]
+    assert entry.scheduler_job_id == job["scheduler_job_id"]
+    assert entry.detail["environment"] == ["FREVA_RUN_TOKEN"]
+    assert "frt_secret" not in repr(entry)
+
+
+def test_the_audit_log_follows_a_session(gw: Harness) -> None:
+    created = gw.new_token(label="web")
+    token = created["token"]
+    job = submit(gw, token)
+    gw.client.delete(f"/api/v1/jobs/{job['id']}", headers=gw.headers(token))
+    gw.client.delete(f"/api/v1/tokens/{created['id']}", headers=gw.headers(token))
+    actions = [(e.action, e.outcome) for e in gw.audit()]
+    assert actions == [
+        ("token.create", "ok"),
+        ("job.submit", "ok"),
+        ("job.cancel", "ok"),
+        ("token.revoke", "ok"),
+    ]
+    first = gw.audit()[0]
+    assert first.token_id == created["id"] and first.detail["label"] == "web"
+    assert first.client  # the test client's address
+
+
+def test_refusals_are_audited_once_the_caller_is_known(gw: Harness) -> None:
+    # A wrong caller token: turned away, nothing written.
+    response = gw.client.post(
+        "/api/v1/jobs", headers=gw.headers("jg_x", caller="jgc_wrong"), json=JOB
+    )
+    assert response.status_code == 401
+    # The right caller, a bad gateway token: written, without a user.
+    response = gw.client.post("/api/v1/jobs", headers=gw.headers("jg_x"), json=JOB)
+    assert response.status_code == 401
+    [entry] = gw.audit()
+    assert (entry.action, entry.outcome, entry.caller, entry.user) == (
+        "job.submit",
+        "refused",
+        "freva",
+        None,
+    )
+
+
+def test_scheduler_failures_are_audited_as_failed(gw: Harness) -> None:
+    token = token_for(gw)
+    gw.slurm.refuse = "sbatch: error: Batch job submission failed"
+    response = gw.client.post("/api/v1/jobs", headers=gw.headers(token), json=JOB)
+    assert response.status_code == 502
+    [entry] = gw.audit(action="job.submit")
+    assert entry.outcome == "failed" and "submission failed" in entry.detail["reason"]
+
+
+def test_cancel_and_revoke_refusals_are_audited(gw: Harness) -> None:
+    token = token_for(gw)
+    assert (
+        gw.client.delete("/api/v1/jobs/nope", headers=gw.headers(token)).status_code
+        == 404
+    )
+    assert (
+        gw.client.delete("/api/v1/tokens/nope", headers=gw.headers(token)).status_code
+        == 404
+    )
+    refused = [(e.action, e.job_id or e.token_id) for e in gw.audit(outcome="refused")]
+    assert refused == [("job.cancel", "nope"), ("token.revoke", "nope")]
+
+
+def test_token_refusal_is_audited(gw: Harness) -> None:
+    gw.exchange.claims = {"azp": "jobgate", "realm_access": {"roles": []}}
+    response = gw.client.post("/api/v1/tokens", headers=gw.headers(KC.token()), json={})
+    assert response.status_code == 403
+    [entry] = gw.audit()
+    assert (entry.action, entry.outcome) == ("token.create", "refused")
+    assert entry.user is None and entry.detail["status"] == 403

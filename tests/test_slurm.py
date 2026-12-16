@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import KC, AppFactory, Harness
+from conftest import KC, AppFactory, Harness, running
 from reflow.executors import ElementState, JobResources, JobStatus
 from reflow.executors.slurm import SlurmExecutor
 from reflow.executors.util import ExecutorError
@@ -175,7 +175,9 @@ MULTI_USER = {"mode": "multi-user", "multi_user": {"allowed_groups": ["hpc"]}}
 @pytest.fixture
 def api(make_app: AppFactory) -> Harness:
     """jobgate in multi-user mode, on this container's Slurm."""
-    return make_app(real_scheduler=True, **MULTI_USER)
+    return make_app(
+        real_scheduler=True, **MULTI_USER, **running("id", "false", "sleep", "sh")
+    )
 
 
 def api_token(api: Harness, user: str = "jane") -> str:
@@ -192,7 +194,13 @@ def api_token(api: Harness, user: str = "jane") -> str:
 
 def api_submit(api: Harness, token: str, command: list[str]) -> dict[str, Any]:
     """Submit *command* through the API; return the job."""
-    body = {"command": command, "workdir": "/tmp", "output": "/dev/null", "mem": "100M"}
+    body = {
+        "program": command[0],
+        "args": command[1:],
+        "workdir": "/tmp",
+        "output": "/dev/null",
+        "mem": "100M",
+    }
     response = api.client.post("/api/v1/jobs", headers=api.headers(token), json=body)
     assert response.status_code == 201, response.text
     job: dict[str, Any] = response.json()
@@ -251,3 +259,30 @@ def test_api_refuses_system_accounts(api: Harness, user: str) -> None:
         json={},
     )
     assert response.status_code == 403
+
+
+def test_api_job_gets_the_fixed_environment(api: Harness) -> None:
+    """The job finds programs by the gateway's PATH, gets the caller's
+    variable, and none of what makes a program load other code."""
+    token = api_token(api)
+    out = f"/tmp/jobgate-env-{time.time_ns()}"
+    script = f"umask 022; env > {out}"
+    body = {
+        "program": "sh",
+        "args": ["-c", script],
+        "environment": {"FREVA_RUN_TOKEN": "frt_test"},
+        "workdir": "/tmp",
+        "output": "/dev/null",
+        "mem": "100M",
+    }
+    response = api.client.post("/api/v1/jobs", headers=api.headers(token), json=body)
+    assert response.status_code == 201, response.text
+    final = api_poll(api, token, response.json()["id"], lambda j: j["final"])
+    assert final["reason"] == "COMPLETED"
+    seen = dict(
+        line.split("=", 1) for line in Path(out).read_text().splitlines() if "=" in line
+    )
+    assert seen["PATH"] == "/usr/local/bin:/usr/bin:/bin"
+    assert seen["FREVA_RUN_TOKEN"] == "frt_test"
+    assert "SLURM_JOB_ID" in seen  # the scheduler's own stay
+    assert "LD_PRELOAD" not in seen and "PYTHONPATH" not in seen

@@ -29,6 +29,10 @@ CALLER_EXAMPLE: dict[str, Any] = {
     "token_sha256": ["<from: jobgate caller-token --name freva>"],
     "clients": ["freva"],
 }
+PROGRAM_EXAMPLE: dict[str, Any] = {
+    "path": "/opt/freva/bin/freva-client",
+    "args_prefix": ["plugin"],
+}
 
 
 @dataclass
@@ -44,6 +48,8 @@ class Choices:
     caller: str | None = None
     """The first caller's name, if one was given."""
     caller_values: dict[str, Any] = field(default_factory=dict)
+    programs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Programs jobs may run, by name: their ``path`` and ``args_prefix``."""
 
 
 def _entry(option: Option, value: Any, *, chosen: bool, indent: str = "") -> list[str]:
@@ -139,6 +145,13 @@ def render_config(choices: Choices) -> str:
         choices.provider_values,
         PROVIDER_EXAMPLE,
     )
+    lines += comment(
+        "Programs jobs may run, one table each, by the name requests use. "
+        "Callers run freva-client unless their `programs` say otherwise. "
+        "Absolute paths on the nodes jobs run on."
+    )
+    for name, values in (choices.programs or {"freva-client": {}}).items():
+        lines += _table(f"programs.{name}", tables["programs"], values, PROGRAM_EXAMPLE)
     caller = choices.caller or "freva"
     lines += comment(
         "Services that may call the gateway, one table each. `jobgate "

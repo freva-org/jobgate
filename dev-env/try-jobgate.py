@@ -9,8 +9,10 @@
 3. Trade the exchanged token at jobgate for a gateway token
    (``POST /api/v1/tokens``, with freva's caller token).
 4. Submit a job with the gateway token (``POST /api/v1/jobs``) and follow
-   it until it ends. Its output lands in /tmp/jobgate in the scheduler's
-   container, which is JOBGATE_DEV_OUTPUT (default /tmp/jobgate) on the host.
+   it until it ends: a program the dev config allows, by name, and the
+   variable FREVA_RUN_TOKEN, as freva-rest will send a run token. Its output
+   lands in /tmp/jobgate in the scheduler's container, which is
+   JOBGATE_DEV_OUTPUT (default /tmp/jobgate) on the host.
 
 ``--token-only`` stops after step 3 and prints the gateway token alone
 (``just token``).
@@ -138,8 +140,15 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "command",
         nargs="*",
-        default=["bash", "-c", "echo hello from $(id -un) on $(hostname); sleep 5"],
-        help="the job's command (default: a greeting, then sleep 5)",
+        default=[
+            "bash",
+            "-c",
+            "echo hello from $(id -un) on $(hostname), PATH=$PATH, "
+            "run token ${FREVA_RUN_TOKEN:+received}; sleep 5",
+        ],
+        help="the job: a program the dev config allows (bash, sh, hostname, id, "
+        "sleep, true, false), then its arguments (default: a greeting, then "
+        "sleep 5)",
     )
     return parser.parse_args(argv)
 
@@ -204,7 +213,9 @@ def main(argv: list[str] | None = None) -> None:
         f"{api}/jobs",
         auth,
         {
-            "command": args.command,
+            "program": args.command[0],
+            "args": args.command[1:],
+            "environment": {"FREVA_RUN_TOKEN": f"frt_try-{stamp}"},
             "name": "try-jobgate",
             "workdir": "/tmp/jobgate",
             "output": f"/tmp/jobgate/{name}.out",

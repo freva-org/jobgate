@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import KC, AppFactory, Harness
+from conftest import KC, AppFactory, Harness, running
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("JOBGATE_TEST_PBS"), reason="set JOBGATE_TEST_PBS"
@@ -42,7 +42,9 @@ def _as_jobgate() -> None:
 @pytest.fixture
 def api(make_app: AppFactory) -> Harness:
     """jobgate in multi-user mode, on this container's PBS."""
-    return make_app(real_scheduler=True, **MULTI_USER)
+    return make_app(
+        real_scheduler=True, **MULTI_USER, **running("sh", "true", "false", "sleep")
+    )
 
 
 def token(api: Harness, user: str = "jane") -> str:
@@ -59,7 +61,13 @@ def token(api: Harness, user: str = "jane") -> str:
 
 def submit(api: Harness, secret: str, command: list[str], **body: Any) -> Any:
     """Submit *command* through the API; return the response."""
-    job = {"command": command, "workdir": str(JOBS), "mem": "100M", **body}
+    job = {
+        "program": command[0],
+        "args": command[1:],
+        "workdir": str(JOBS),
+        "mem": "100M",
+        **body,
+    }
     return api.client.post("/api/v1/jobs", headers=api.headers(secret), json=job)
 
 
@@ -130,7 +138,11 @@ def test_job_id_in_a_file_name_is_refused(api: Harness) -> None:
 def test_allowed_options_reach_qsub(make_app: AppFactory) -> None:
     """A one-letter option the gateway allows reaches qsub as that option."""
     scheduler = {"type": "pbs", "allowed_submit_options": ["p"]}
-    api = make_app(real_scheduler=True, **{**MULTI_USER, "scheduler": scheduler})
+    api = make_app(
+        real_scheduler=True,
+        **{**MULTI_USER, "scheduler": scheduler},
+        **running("sh", "true", "false", "sleep"),
+    )
     secret = token(api)
     job = submit(api, secret, ["true"], output="/dev/null", submit_options={"p": "10"})
     assert job.status_code == 201, job.text

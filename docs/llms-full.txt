@@ -1,0 +1,1037 @@
+# jobgate: the whole guide
+
+<!-- Built from the docs at https://freva-org.github.io/jobgate/ by `python -m jobgate.llmsdoc`. -->
+
+> An HTTP API on an HPC submit host that submits, cancels and queries workload-manager jobs (Slurm, PBS, LSF, Grid Engine, Flux) on behalf of users. Services (callers, such as freva-rest) authenticate with a server token and act for users with gateway tokens.
+
+---
+
+Source: https://freva-org.github.io/jobgate/
+
+# jobgate
+
+Submit, cancel and query workload-manager jobs on behalf of users.
+
+jobgate runs on an HPC submit host. Services such as freva-rest (the
+*callers*) ask it to run jobs for their users; it runs them as the user,
+through sudo (multi-user mode), or under its own account (single-user
+mode). It knows nothing about the callers: who a user is, only an identity
+provider says.
+
+!!! note "Status"
+    Callers get gateway tokens for their users and submit, follow and
+    cancel jobs with them, on Slurm or PBS (LSF, Grid Engine and Flux
+    untested so far; see [Schedulers](https://freva-org.github.io/jobgate/admin/schedulers/)). [Submitting jobs](https://freva-org.github.io/jobgate/http-api/) shows
+    how, step by step; the [API reference](https://freva-org.github.io/jobgate/reference/index.html) lists
+    every field. A running gateway serves the same reference at
+    `/api/docs`.
+
+!!! tip "For AI agents"
+    [llms.txt](https://freva-org.github.io/jobgate/llms.txt) indexes these docs, [llms-full.txt](https://freva-org.github.io/jobgate/llms-full.txt)
+    is the guide in one file, and
+    [the jobgate skill](https://freva-org.github.io/jobgate/skills/jobgate/SKILL.md)
+    (`skills/jobgate/SKILL.md` in the repository) tells an agent how to call
+    jobgate.
+
+## How a caller gets a token for a user
+
+Every request carries two credentials: the caller's **server token** in the
+`Jobgate-Caller-Token` header, and a **user credential** as
+`Authorization: Bearer ...`.
+
+1. The user logs in at the caller. The caller's client is set up so that its
+   tokens carry jobgate's client as audience.
+2. The caller sends that token to jobgate:
+
+    ```console
+    curl -X POST https://jobgate.example.org/api/v1/tokens \
+      -H "Jobgate-Caller-Token: $CALLER_TOKEN" \
+      -H "Authorization: Bearer $USER_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{"expires_at": "2027-03-31T00:00:00Z", "label": "API token 7"}'
+    ```
+
+3. jobgate checks the token (signature, issuer, audience, expiry), checks
+   that it was issued to one of *this* caller's clients, and exchanges it at
+   its identity provider for a token of jobgate's own client (RFC 8693). The
+   exchanged token's claims must hold the provider's `required_claims` (for
+   example a role only users with an LDAP account have) and a user name.
+4. jobgate answers with a **gateway token** (`jg_<id>_<secret>`), shown this
+   once. It is bound to the user and the caller, and only its hash is stored.
+
+From then on the caller uses the gateway token, also when the user's login
+has long expired (scripts, batch jobs):
+
+```console
+curl https://jobgate.example.org/api/v1/tokens \
+  -H "Jobgate-Caller-Token: $CALLER_TOKEN" -H "Authorization: Bearer $GATEWAY_TOKEN"
+curl -X DELETE https://jobgate.example.org/api/v1/tokens/<id> \
+  -H "Jobgate-Caller-Token: $CALLER_TOKEN" -H "Authorization: Bearer $GATEWAY_TOKEN"
+```
+
+A leaked gateway token is useless without the caller's server token, and the
+other way round.
+
+| Endpoint | What |
+|---|---|
+| `GET /healthz` | Liveness |
+| `GET /.well-known/jobgate` | Version, mode, trusted issuers |
+| `POST /api/v1/tokens` | A gateway token for the user of an IdP token |
+| `GET /api/v1/tokens` | The user's live tokens through this caller, without secrets |
+| `DELETE /api/v1/tokens/{id}` | Revoke one of them |
+
+Errors are JSON, `{"detail": "..."}`, with the HTTP status: 401 for missing
+or invalid credentials, 403 for a token of another caller's client or
+without the required claims, 409 when the user holds the most tokens a
+caller allows.
+
+## Run it
+
+```console
+jobgate caller-token --name freva      # a server token for a caller
+jobgate serve --config /etc/jobgate/jobgate.toml
+```
+
+jobgate refuses to run as root and to serve plain HTTP on a non-loopback
+address; give it a certificate (`tls_cert`, `tls_key`). See
+[Configuration](https://freva-org.github.io/jobgate/admin/configuration/).
+
+## Try it locally
+
+```console
+just dev
+```
+
+starts Keycloak (realm `jobgate`, users `jane` and `joe`, password `secret`),
+a one-node Slurm (or OpenPBS, `JOBGATE_DEV_SCHEDULER=pbs`), and jobgate
+submitting to it in multi-user mode. `just try`
+then logs in, exchanges the token, gets a gateway token and submits a job;
+see `CONTRIBUTING.md`.
+
+---
+
+Source: https://freva-org.github.io/jobgate/http-api/
+
+# Submitting jobs
+
+This page is for services that call jobgate, such as freva-rest: how to get
+a token for a user, submit a job, follow it and cancel it. Every endpoint,
+field and answer is in the [API reference](https://freva-org.github.io/jobgate/reference/index.html); a running
+gateway serves the same reference at `/api/docs`.
+
+jobgate never reads a job's output. Jobs write it to files on the cluster,
+where the user (or your service) reads it.
+
+## Credentials
+
+Every request under `/api` carries two credentials.
+
+| Header | What it is | Says |
+|---|---|---|
+| `Jobgate-Caller-Token: jgc_...` | your service's server token, from the gateway's operators | *which service* asks |
+| `Authorization: Bearer ...` | the user's access token (only for `POST /api/v1/tokens`), otherwise the user's gateway token `jg_...` | *which user* it is for |
+
+The user's access token must come from an identity provider the gateway
+trusts, for one of your service's OIDC clients. The gateway checks it,
+exchanges it where configured, and checks the user's claims. In
+multi-user mode the user must also exist on the cluster, in one of the
+allowed groups.
+
+## 1. Get a gateway token, once per session
+
+```sh
+curl -X POST https://jobgate.example.org/api/v1/tokens \
+  -H "Jobgate-Caller-Token: $CALLER_TOKEN" \
+  -H "Authorization: Bearer $USER_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"label": "web session", "expires_at": "2027-01-31T12:00:00Z"}'
+```
+
+```json
+{
+  "id": "3f9a1c2b7d4e8f60",
+  "user": "jane",
+  "issuer": "https://kc.example.org/realms/dkrz",
+  "caller": "freva",
+  "label": "web session",
+  "created_at": "2027-01-04T09:00:00Z",
+  "expires_at": "2027-01-31T12:00:00Z",
+  "token": "jg_3f9a1c2b7d4e8f60_..."
+}
+```
+
+- `token` is in this answer only. Keep it with the user's session; jobgate
+  stores only its hash.
+- `expires_at` is optional; pass the expiry of the user's session so both
+  end together. The gateway caps it (`token_max_lifetime_days`).
+- A user holds a limited number of tokens per service (409 beyond that).
+  `DELETE /api/v1/tokens/{id}` revokes one, e.g. at logout.
+
+## 2. Submit
+
+```sh
+curl -X POST https://jobgate.example.org/api/v1/jobs \
+  -H "Jobgate-Caller-Token: $CALLER_TOKEN" \
+  -H "Authorization: Bearer $JG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+        "program": "freva-client",
+        "args": ["plugin", "run", "pca", "--year", "2020"],
+        "environment": {"FREVA_RUN_TOKEN": "frt_..."},
+        "name": "freva-plugin",
+        "cpus": 4,
+        "mem": "8G",
+        "time": "02:00:00",
+        "queue": "compute",
+        "workdir": "/work/ab1234/run-01",
+        "output": "logs/%j.out"
+      }'
+```
+
+The answer (201) is the job:
+
+```json
+{
+  "id": "5d1e0c9a3b7f2e41",
+  "scheduler": "slurm",
+  "scheduler_job_id": "4711",
+  "user": "jane",
+  "caller": "freva",
+  "name": "freva-plugin",
+  "submitted_at": "2027-01-04T09:01:00Z",
+  "status": "QUEUED",
+  "reason": "SUBMITTED",
+  "outcome": null,
+  "updated_at": "2027-01-04T09:01:00Z",
+  "ended_at": null,
+  "final": false
+}
+```
+
+### The request
+
+Only `program` is required. The fields mean the same on every scheduler
+(Slurm, PBS, LSF, Grid Engine, Flux); jobgate writes them as the
+scheduler wants them.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `program` | (required) | The program, by name: one of those the gateway lets this caller run (by default only `freva-client`). jobgate runs it by its configured absolute path, never by a path in the request. |
+| `args` | `[]` | Its arguments, as a list. Passed without a shell: no pipes, redirections or `$VARIABLES`. The gateway may require them to start a certain way, e.g. `plugin`. |
+| `environment` | `{}` | Variables for the job, from those the gateway lets this caller set, e.g. a token the job reports with. Never `PATH` or anything else that decides what runs. |
+| `name` | `jobgate` | The job's name in the scheduler: letters, digits, `.`, `_`, `-`; at most 64. |
+| `cpus` | `1` | CPUs for the job. |
+| `mem` | `1G` | Memory: a number with an optional unit `K`, `M`, `G` or `T`. |
+| `time` | `00:30:00` | Wall-clock limit: minutes (`30`), `HH:MM:SS`, or `days-HH:MM:SS`. |
+| `queue` | the gateway's | One of the queues the gateway offers (on Slurm: partitions). |
+| `account` | the gateway's, or the user's default | The project to charge. Multi-user mode only; the scheduler checks the user may use it. |
+| `workdir` | the user's home | Absolute directory the job runs in. |
+| `output` | the scheduler's | File for stdout, absolute or relative to `workdir`. `%j` stands for the job's id, on every scheduler but PBS, which refuses it. |
+| `error` | with stdout | File for stderr, like `output`. |
+| `submit_options` | `{}` | Scheduler-specific options by name, as the scheduler spells them, e.g. `{"qos": "express"}` on Slurm or `{"P": "ab1234"}` on PBS; only those the gateway allows. |
+
+Unknown fields are refused, so a typo doesn't go unnoticed. A program,
+an argument start or a variable the caller may not use is refused with
+403, and written to the gateway's audit log.
+
+The job runs the program through `env`: with the gateway's `PATH` (and
+whatever else it fixes), the request's variables, and without what makes a
+program load other code (`LD_PRELOAD`, `PYTHONPATH`, ...). The scheduler's
+own variables (`SLURM_JOB_ID`, `PBS_JOBID`, ...) stay.
+
+!!! warning "Secrets in `environment`"
+    A variable's value is part of the job's command: it ends up in the
+    scheduler's record of the job, which the user and the scheduler's
+    admins can read, and for a moment on the submit command line. Send
+    tokens that are short-lived and good for this one run only.
+
+### What a gateway offers
+
+`GET /.well-known/jobgate` needs no credentials and says what requests may
+choose:
+
+```json
+{
+  "version": "2612.1.0",
+  "mode": "multi-user",
+  "caller_header": "Jobgate-Caller-Token",
+  "providers": [
+    {"name": "dkrz", "issuer": "https://kc.example.org/realms/dkrz", "audience": "jobgate"}
+  ],
+  "scheduler": {
+    "type": "slurm",
+    "default_queue": "compute",
+    "queues": ["compute", "shared"],
+    "submit_options": ["qos"],
+    "account": "choosable"
+  }
+}
+```
+
+## 3. Follow the job
+
+```sh
+curl https://jobgate.example.org/api/v1/jobs/5d1e0c9a3b7f2e41 \
+  -H "Jobgate-Caller-Token: $CALLER_TOKEN" -H "Authorization: Bearer $JG_TOKEN"
+```
+
+Poll until `final` is `true`.
+
+| `status` | Means | `reason`, e.g. |
+|---|---|---|
+| `QUEUED` | waiting to start | `SUBMITTED`, `PENDING`, `HELD`, or why the scheduler hasn't started it |
+| `RUNNING` | running | `RUNNING`, `COMPLETING` |
+| `ENDED` | over, whatever the outcome | `COMPLETED`, `FAILED`, `CANCELLED`, `TIMEOUT`, `OUT_OF_MEMORY`, `NODE_FAIL` |
+| `UNKNOWN` | the scheduler couldn't be asked | the last known state is kept |
+
+`reason` is the scheduler's own word, so it differs between schedulers.
+`outcome` says how an ended job ended in the same words everywhere:
+`completed`, `failed`, `cancelled`, `timeout` or `out_of_memory`; null
+while the job hasn't ended, or before the scheduler said how. Act on
+`outcome`, show `reason`.
+
+- Poll as often as suits you. jobgate asks the scheduler at most every
+  `job_refresh_seconds` per job (10 s by default) and answers from its
+  database in between; `updated_at` says when the scheduler last confirmed
+  the state.
+- A job can briefly be `ENDED` with an empty `reason`, when it ended before
+  the scheduler's accounting recorded why. It isn't `final` yet: the reason
+  follows within seconds.
+- A `final` job is never asked about again, so its outcome stays available
+  after the scheduler has forgotten the job.
+- `GET /api/v1/jobs` lists the user's jobs through your service, newest
+  first (`?limit=`, default 100).
+
+## 4. Cancel
+
+```sh
+curl -X DELETE https://jobgate.example.org/api/v1/jobs/5d1e0c9a3b7f2e41 \
+  -H "Jobgate-Caller-Token: $CALLER_TOKEN" -H "Authorization: Bearer $JG_TOKEN"
+```
+
+The answer (202) is the job's state right after; the scheduler may need a
+moment to end it, so keep polling until `final`. Cancelling a job that has
+ended does nothing.
+
+## Errors
+
+Every error answers with a JSON body; `detail` says what is wrong:
+
+```json
+{"status_code": 400, "detail": "queue: 'gpu' isn't offered here; choose from compute, shared"}
+```
+
+A request that doesn't fit the schema gets 400 with `extra` naming the
+field:
+
+```json
+{
+  "status_code": 400,
+  "detail": "Validation failed for POST /api/v1/jobs",
+  "extra": [{"message": "Expected `str` matching regex ...", "key": "mem", "source": "body"}]
+}
+```
+
+| Status | When |
+|---|---|
+| 400 | The request doesn't fit the schema or the gateway's rules (queue, account, options, `%j` on PBS). |
+| 401 | A credential is missing or not valid (also: an expired gateway token). |
+| 403 | The user may not use the gateway: claims, system account, groups. |
+| 404 | No such job or token, or not the user's through your service. |
+| 409 | The user holds too many gateway tokens through your service. |
+| 502 | The scheduler refused or couldn't be reached; `detail` has its message. |
+
+Users only ever see their own jobs, and only those submitted through the
+same service.
+
+### The job request, field by field (from the OpenAPI schema)
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `program` | string | required | The program to run, by its name in the gateway's configuration, from those this caller may run (by default only `freva-client`). The gateway runs it by its configured absolute path, never by one in the request. |
+| `args` | list of string | `[]` | The program's arguments. Passed as given, without a shell: no pipes, redirections or variables. The gateway may require them to start a certain way (e.g. `plugin`). |
+| `environment` | map of string | `{}` | Variables to set for the job, from those the gateway lets this caller set (e.g. a token the job reports with). Never `PATH` or anything else that decides what runs. The value ends up in the scheduler's record of the job: use short-lived, narrow tokens. |
+| `name` | string | `"jobgate"` | The job's name in the scheduler: letters, digits, `.`, `_` and `-`, at most 64. |
+| `cpus` | integer | `1` | CPUs for the job. |
+| `mem` | string | `"1G"` | Memory: a number with an optional unit K, M, G or T (none: megabytes). |
+| `time` | string | `"00:30:00"` | Wall-clock limit: minutes, `HH:MM:SS`, or `days-HH:MM:SS`. |
+| `queue` | string or null | unset | Where the job runs: one of the gateway's queues (on Slurm: partitions; `GET /.well-known/jobgate` lists them). Default: the gateway's default queue. |
+| `account` | string or null | unset | The project to charge. Multi-user mode only; the scheduler checks that the user may use it. Default: the gateway's account, or the user's default one. |
+| `workdir` | string or null | unset | Absolute directory the job runs in. Default: the user's home. |
+| `output` | string or null | unset | File for stdout, absolute or relative to `workdir`. `%j` stands for the job's id, on every scheduler but PBS, where it is refused. Default: the scheduler's (on Slurm `slurm-%j.out` in `workdir`). jobgate never reads it. |
+| `error` | string or null | unset | File for stderr, like `output`. Default: with stdout. |
+| `submit_options` | map of string | `{}` | Scheduler-specific options, by name without dashes, as the scheduler spells them, from those the gateway allows (`GET /.well-known/jobgate` lists them). |
+
+---
+
+Source: https://freva-org.github.io/jobgate/admin/configuration/
+
+# Configuration
+
+Every setting can come from a TOML file, an environment variable or the
+command line. The highest wins:
+
+1. the command line: `jobgate serve --port 8443`;
+2. environment variables, `JOBGATE_` and the name: `JOBGATE_PORT=8443`;
+3. [secret files](#secrets), one per setting;
+4. the TOML file of `--config FILE` (or `JOBGATE_CONFIG`);
+5. the defaults.
+
+The [settings reference](https://freva-org.github.io/jobgate/admin/settings/) lists every setting with all three
+names. `jobgate serve --help` lists them too, and `jobgate config --config
+FILE` prints the settings in effect, secrets masked.
+
+## Start with `jobgate init`
+
+`jobgate init` writes a configuration file with every setting described:
+what you pass as values, everything else commented out with its default.
+It checks the result before writing, writes it readable only by you, and
+never overwrites a file unless you add `--force`.
+
+```console
+jobgate init -o /etc/jobgate/jobgate.toml \
+  --mode multi-user --allowed-group hpc \
+  --public-url https://jobgate.example.org \
+  --provider dkrz \
+  --discovery-url https://kc.example.org/realms/dkrz/.well-known/openid-configuration \
+  --client-id jobgate \
+  --caller freva --caller-client freva
+```
+
+```text
+Wrote /etc/jobgate/jobgate.toml (only you can read it).
+
+The server token of caller 'freva', shown this once (the file holds only its hash):
+
+  jgc_aTnxUb-tQuq5rNKo-cXsadhOriL9OHN4JmMtRnTpPQI
+
+Set the provider's client secret as JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET, in the environment or as a secret file.
+```
+
+Give the caller token to the calling service (freva-rest); it's never
+stored. `jobgate init --help` lists every option: listener and TLS
+(`--host`, `--port`, `--tls-cert`, `--tls-key`, `--behind-proxy`), the
+database, the scheduler (`--scheduler pbs`), the default queue and account,
+the provider and the caller.
+`-o -` prints the file instead.
+
+## Who may read the files
+
+The configuration file and the secret files hold secrets, so `jobgate
+serve`, `migrate` and `config` refuse to read one that others may read:
+
+| Mode | Owner | |
+|---|---|---|
+| `0600`, `0400` | the service's user | read |
+| `0640`, `0440` | root, group the service's | read: the service can read it but not change it |
+| anything others may read, or the group may write | | refused |
+| `0640` | anyone but root | refused |
+
+```text
+jobgate: /etc/jobgate/jobgate.toml: others may read it (mode 0644). It may hold secrets: chmod 600 it, or 640 with root as its owner (--dev skips this check, for development only).
+```
+
+`jobgate init` writes `0600`. Files from systemd's `LoadCredential=` are
+`0400` and the service's. `--dev` skips the check, for development
+checkouts, where git leaves every file readable to all.
+
+## Three ways to give a setting
+
+The same settings, three ways. Nested settings are dotted in TOML and on
+the command line, and joined with `__` in environment variables. Named
+tables (`providers`, `callers`) take JSON on the command line.
+
+=== "TOML file"
+
+    ```toml
+    port = 8443
+    public_url = "https://jobgate.example.org"
+
+    [scheduler]
+    type = "pbs"
+    account = "ab1234"
+    queues = ["compute", "shared"]
+
+    [providers.dkrz]
+    discovery_url = "https://kc.example.org/realms/dkrz/.well-known/openid-configuration"
+    client_id = "jobgate"
+    ```
+
+    ```console
+    jobgate serve --config /etc/jobgate/jobgate.toml
+    ```
+
+=== "Environment"
+
+    ```console
+    export JOBGATE_PORT=8443
+    export JOBGATE_PUBLIC_URL=https://jobgate.example.org
+    export JOBGATE_SCHEDULER__TYPE=pbs
+    export JOBGATE_SCHEDULER__ACCOUNT=ab1234
+    export JOBGATE_SCHEDULER__QUEUES='["compute", "shared"]'
+    export JOBGATE_PROVIDERS__DKRZ__DISCOVERY_URL=https://kc.example.org/realms/dkrz/.well-known/openid-configuration
+    export JOBGATE_PROVIDERS__DKRZ__CLIENT_ID=jobgate
+    jobgate serve
+    ```
+
+    Lists and tables are JSON. One value of a named table can come from
+    the environment while the rest is in the file: typically a secret.
+
+=== "Command line"
+
+    ```console
+    jobgate serve --port 8443 \
+      --public-url https://jobgate.example.org \
+      --scheduler.type pbs \
+      --scheduler.account ab1234 \
+      --scheduler.queues '["compute", "shared"]' \
+      --providers '{"dkrz": {"discovery_url": "https://kc.example.org/realms/dkrz/.well-known/openid-configuration", "client_id": "jobgate"}}'
+    ```
+
+    Handy to override one setting of a file for a test; for a service,
+    use the file.
+
+## Secrets
+
+Two kinds of secret matter: the client secret of jobgate's client at each
+identity provider, and the callers' server tokens.
+
+**Server tokens never reach jobgate's configuration.** It keeps only their
+SHA-256 (`token_sha256`), from `jobgate init --caller` or `jobgate
+caller-token`. Several hashes per caller let you rotate a token without
+downtime (see [Operations](https://freva-org.github.io/jobgate/admin/operations/#caller-tokens)).
+
+**Client secrets don't belong in the TOML file.** Give them either way:
+
+=== "Secret files (systemd credentials)"
+
+    A file per secret, named like its environment variable, in a secrets
+    directory: `--secrets-dir DIR`, or `JOBGATE_SECRETS_DIR`, or, when
+    systemd starts jobgate with `LoadCredential=`, `$CREDENTIALS_DIRECTORY`.
+
+    ```ini
+    # in the unit: root keeps the file (0600); jobgate gets a private copy
+    LoadCredential=JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET:/etc/jobgate/credentials/dkrz-client-secret
+    ```
+
+    A trailing newline in the file is ignored.
+
+=== "Environment variable"
+
+    ```console
+    JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET=...
+    ```
+
+    In a systemd unit, from an `EnvironmentFile=` readable by root only.
+    Environment variables are visible to the process's user in
+    `/proc/<pid>/environ`; secret files aren't.
+
+## A complete example
+
+```toml
+host = "127.0.0.1"                 # behind a reverse proxy on this host
+port = 7777
+public_url = "https://jobgate.example.org"
+database_url = "postgresql+asyncpg://jobgate@db.example.org/jobgate"
+mode = "multi-user"
+# Every job's environment: fixed, whatever the user's shell or the submit
+# host would give it.
+job_environment = { PATH = "/opt/freva/bin:/usr/bin:/bin" }
+audit_retention_days = 365         # unset: keep the audit log for ever
+
+[multi_user]
+allowed_groups = ["hpc-users"]
+min_uid = 1000
+
+# Where jobs go: see Schedulers for each scheduler's settings.
+[scheduler]
+type = "slurm"                     # or pbs, lsf, sge, flux
+account = "bb1153"                 # the default; multi-user requests may name another
+queue = "compute"                  # the default queue (on Slurm: partition)
+queues = ["shared"]                # requests may also choose these
+allowed_submit_options = ["qos", "constraint"]
+# commands = {sbatch = "/opt/slurm/bin/sbatch"}   # where not at the usual place
+
+# What jobs may run, by the name requests use: absolute paths on the nodes.
+[programs.freva-client]
+path = "/opt/freva/bin/freva-client"
+args_prefix = ["plugin"]           # only `freva-client plugin ...`
+
+# Services that may call jobgate.
+[callers.freva]
+token_sha256 = ["9c2b5783..."]     # from `jobgate caller-token --name freva`
+clients = ["freva"]                # the azp of the user tokens freva sends
+max_tokens_per_user = 20
+programs = ["freva-client"]        # the default
+environment = ["FREVA_RUN_TOKEN"]  # variables freva may set for its jobs
+
+# Identity providers jobgate trusts.
+[providers.dkrz]
+discovery_url = "https://kc.example.org/realms/dkrz/.well-known/openid-configuration"
+client_id = "jobgate"
+# client_secret: a secret file or the environment, see above
+user_claim = "preferred_username"
+required_claims = { "realm_access.roles" = ["hpc-user"] }
+
+[providers.ncar]
+discovery_url = "https://login.microsoftonline.com/<tenant>/v2.0/.well-known/openid-configuration"
+audience = "api://jobgate"
+exchange = false                   # Entra ID: validate the token, no exchange
+user_claim = "onprem_sam_account_name"
+```
+
+## What jobs may run
+
+A caller can only make a user run what the configuration names. Requests
+name a program, never a path:
+
+- `[programs.<name>]` gives each program's absolute `path`, on the nodes
+  the jobs run on, and optionally `args_prefix`, what its arguments must
+  start with.
+- Each caller's `programs` lists the names it may use; by default only
+  `freva-client`, which must then be defined. Anything else, another
+  caller's program, an absolute path, other arguments, is refused (403).
+- `job_environment` is set for every job (it must hold `PATH`), and
+  `job_unset_environment` is taken out of what the job inherits: by
+  default the variables that make a program load other code (`LD_*`,
+  `PYTHONPATH`, `BASH_ENV`, ...). A user's own `PATH`, from their shell
+  profile or the submit host, doesn't reach the program.
+- A caller's `environment` lists the variables its requests may set, such
+  as a run token. jobgate refuses to start with one that decides what runs
+  (`PATH`, `LD_*`, `PYTHON*`, `BASH_ENV`, ...), the scheduler's own
+  (`SLURM_*`, `PBS_*`, ...) or one of `job_environment`.
+
+This keeps a caller (or anyone with its token) from running anything but
+its program as a user. It doesn't protect a job from its own user: the
+job runs as them, and they can do with it what they can with any of their
+processes. What a job reports back is the user's word.
+
+For development, a caller's `allow_any_command = true` lets requests run
+any program by absolute path; `jobgate serve` refuses it without `--dev`.
+
+## Required claims
+
+`required_claims` maps a claim, dotted for nested ones, to a value or a list
+of values; the claim must hold every one of them. A list claim holds a value
+if the value is in it, any other claim if it equals it:
+
+```toml
+required_claims = { "realm_access.roles" = ["hpc-user"], "ldap_federated" = true }
+```
+
+With `exchange = true` they are checked on the exchanged token, whose claims
+jobgate's own client at the provider decides; the token a caller sends can
+claim anything its own client is allowed to.
+
+## Keycloak
+
+For each provider with `exchange = true` (Keycloak 26.2 or later):
+
+- jobgate's client (`client_id`) is confidential, with *Standard token
+  exchange* on;
+- every caller's client has an audience mapper that adds jobgate's client
+  to its access tokens;
+- jobgate's client has one too, for itself, so exchanged tokens carry the
+  audience jobgate checks.
+
+`dev-env/keycloak/import/jobgate-realm.json` in the repository is a realm
+set up this way.
+
+## Job states
+
+jobgate keeps every job it submits, with the last state the scheduler
+reported. A read answers from the database unless the state is older than
+`job_refresh_seconds`; then jobgate asks the scheduler first. However often
+callers poll, the scheduler hears at most one query per job and interval. A
+job that ended with a reason (`COMPLETED`, `FAILED`, ...) is final and never
+asked about again, so its outcome stays after the scheduler's accounting
+has forgotten it.
+
+---
+
+Source: https://freva-org.github.io/jobgate/admin/multi-user/
+
+# Multi-user mode
+
+In multi-user mode every job runs as the user it's for: jobgate runs
+`sudo -n -u jane -- /usr/bin/sbatch ...` (or `qsub`, `bsub`, ...), and the
+scheduler sees jane submit, charges jane's account and enforces jane's
+limits. jobgate itself stays an
+unprivileged account; the sudoers rule decides what it may do.
+
+## What the host needs
+
+- **The cluster's users and groups**, as on the login nodes (LDAP, SSSD):
+  `id jane` must work on the gateway host.
+- **The scheduler's client**, set up for the cluster as on a login node
+  (for Slurm: the same `slurm.conf`, and `munged` with the cluster's key;
+  for PBS: `PBS_SERVER` in `/etc/pbs.conf`). As a user, submitting a job
+  by hand must work.
+- **sudo**, with the rule below.
+- **A service account**, e.g. `jobgate`, not in any of the allowed groups.
+
+## sudo
+
+The rule lets jobgate run the scheduler's commands, by absolute path, as
+members of the group `hpc`, without a password; nothing else, and never as
+root. `contrib/sudoers/` has one per scheduler (all of them on
+[Schedulers](https://freva-org.github.io/jobgate/admin/schedulers/#commands-and-the-sudo-rule)); for Slurm:
+
+```text
+--8<-- "contrib/sudoers/jobgate"
+```
+
+```console
+install -m 0440 contrib/sudoers/jobgate /etc/sudoers.d/jobgate   # jobgate-pbs, ...
+visudo -cf /etc/sudoers.d/jobgate
+```
+
+Adjust the group to jobgate's `multi_user.allowed_groups`, and the paths to
+`scheduler.commands` if the scheduler lives elsewhere.
+
+## jobgate's own checks
+
+Before a user gets a gateway token, and again before each of their jobs,
+jobgate checks the system user named by the identity provider's
+`user_claim`:
+
+- the user exists on the host;
+- their uid is at least `multi_user.min_uid` (default 1000), so system
+  accounts never qualify;
+- they are in one of `multi_user.allowed_groups`.
+
+```toml
+mode = "multi-user"
+
+[multi_user]
+allowed_groups = ["hpc"]
+min_uid = 1000
+sudo = "/usr/bin/sudo"
+```
+
+In multi-user mode a job request may name the `account` (project) to
+charge; the scheduler refuses an account the user doesn't belong to. In
+single-user mode the account is always `scheduler.account`.
+
+## Trying it by hand
+
+As root, check that the service account can do what jobgate will, and
+nothing more:
+
+=== "Slurm"
+
+    ```console
+    sudo -u jobgate sudo -n -u jane -- /usr/bin/squeue --me        # works
+    sudo -u jobgate sudo -n -u jane -- /usr/bin/sbatch --wrap hostname --chdir /tmp
+    sudo -u jobgate sudo -n -u root -- /usr/bin/squeue             # refused
+    sudo -u jobgate sudo -n -u jane -- /bin/sh                     # refused
+    ```
+
+=== "PBS"
+
+    ```console
+    sudo -u jobgate sudo -n -u jane -- /opt/pbs/bin/qstat          # works
+    sudo -u jobgate sudo -n -u jane -- /opt/pbs/bin/qsub -- /bin/hostname
+    sudo -u jobgate sudo -n -u root -- /opt/pbs/bin/qstat          # refused
+    sudo -u jobgate sudo -n -u jane -- /bin/sh                     # refused
+    ```
+
+## When it fails
+
+jobgate answers 502 with the scheduler's or sudo's message; the common ones
+are on [Schedulers](https://freva-org.github.io/jobgate/admin/schedulers/#when-it-fails). The gateway's
+[development setup](https://github.com/freva-org/jobgate/tree/main/dev-env)
+runs all of this in one container, with Slurm or with OpenPBS: users jane
+and joe, and the sudo rule.
+
+---
+
+Source: https://freva-org.github.io/jobgate/admin/schedulers/
+
+# Schedulers
+
+jobgate works the same on every scheduler: a request asks for CPUs,
+memory, time, a queue, an account and a directory, and jobgate turns them
+into the scheduler's own submit command (through
+[reflow](https://reflow-hpc.org)). This page has what differs: the
+settings, the commands and their sudo rule, how a request is written for
+each scheduler, and how jobgate learns how a job ended.
+
+| `scheduler.type` | Scheduler | Tested against |
+|---|---|---|
+| `slurm` | Slurm | a real one, in the dev containers and CI |
+| `pbs` | PBS Pro, OpenPBS | a real OpenPBS 23.06, in the dev containers |
+| `lsf` | IBM Spectrum LSF | recorded command output only |
+| `sge` | Grid Engine (Son of, Univa, Altair) | recorded command output only |
+| `flux` | Flux | recorded command output only |
+
+LSF, Grid Engine and Flux follow their documentation; try a few jobs
+before you rely on them, and tell us what you find.
+
+## Settings
+
+=== "Slurm"
+
+    ```toml
+    [scheduler]
+    type = "slurm"
+    queue = "compute"                      # a partition
+    queues = ["shared"]
+    allowed_submit_options = ["qos", "constraint"]
+    # commands = {sbatch = "/opt/slurm/bin/sbatch"}   # if not in /usr/bin
+    ```
+
+=== "PBS"
+
+    ```toml
+    [scheduler]
+    type = "pbs"
+    queue = "workq"
+    queues = ["express"]
+    allowed_submit_options = ["P", "place"]   # -P project, -l place=...
+    # commands = {qsub = "/usr/local/pbs/bin/qsub"}   # if not in /opt/pbs/bin
+    ```
+
+=== "LSF"
+
+    ```toml
+    [scheduler]
+    type = "lsf"
+    queue = "normal"
+    allowed_submit_options = ["R", "app"]     # -R "...", -app ...
+    commands = {bsub = "/opt/lsf/10.1/linux3.10-glibc2.17-x86_64/bin/bsub", bkill = "...", bjobs = "..."}
+    ```
+
+=== "Grid Engine"
+
+    ```toml
+    [scheduler]
+    type = "sge"
+    queue = "all.q"
+    allowed_submit_options = ["P", "l"]       # -P project, -l resource=value
+    ```
+
+=== "Flux"
+
+    ```toml
+    [scheduler]
+    type = "flux"
+    queue = "batch"
+    allowed_submit_options = ["urgency"]
+    ```
+
+`allowed_submit_options` takes names as the scheduler spells them, without
+dashes and case kept: on PBS, `p` (priority) and `P` (project) are
+different options. Options jobgate sets itself, and those that would run
+the job as someone else, run something else or send its output elsewhere,
+are refused when the settings are read, with their name.
+
+## Commands and the sudo rule
+
+jobgate runs these commands by absolute path; `scheduler.commands` moves
+any of them. In [multi-user mode](https://freva-org.github.io/jobgate/admin/multi-user/) it runs them as the user,
+`sudo -n -u jane -- COMMAND ...`, and the sudo rule must name the same
+paths.
+
+=== "Slurm"
+
+    `sbatch`, `scancel`, `sacct`, `squeue`, in `/usr/bin`.
+
+    ```text
+    --8<-- "contrib/sudoers/jobgate"
+    ```
+
+=== "PBS"
+
+    `qsub`, `qdel`, `qstat`, in `/opt/pbs/bin`.
+
+    ```text
+    --8<-- "contrib/sudoers/jobgate-pbs"
+    ```
+
+=== "LSF"
+
+    `bsub`, `bkill`, `bjobs`. LSF has no usual place; set all three.
+
+    ```text
+    --8<-- "contrib/sudoers/jobgate-lsf"
+    ```
+
+=== "Grid Engine"
+
+    `qsub`, `qdel`, `qstat`, `qacct`, in `/usr/bin`.
+
+    ```text
+    --8<-- "contrib/sudoers/jobgate-sge"
+    ```
+
+=== "Flux"
+
+    `flux`, in `/usr/bin`. sudo resets the environment, so jobgate reaches
+    the system instance (`flux` without `FLUX_URI`).
+
+    ```text
+    --8<-- "contrib/sudoers/jobgate-flux"
+    ```
+
+## How a request is written
+
+The same request, `{"cpus": 4, "mem": "8G", "time": "1-00:00:00",
+"queue": "compute", "workdir": "/work/ab1234/run", "output": "logs/%j.out"}`:
+
+| | Memory | Time | Directory | Queue | Output |
+|---|---|---|---|---|---|
+| Slurm | `--mem 8G` | `--time 1-00:00:00` | `--chdir` | `--partition` | `logs/%j.out` |
+| PBS | `-l mem=8gb` | `-l walltime=24:00:00` | the job runs `cd` first | `-q` | refused: no `%j` |
+| LSF | `-M 8GB` | `-W 24:00` | `-cwd` | `-q` | `/work/ab1234/run/logs/%J.out` |
+| Grid Engine | `-l h_vmem=2G` per slot | `-l h_rt=24:00:00` | `-wd` | `-q` | `/work/ab1234/run/logs/$JOB_ID.out` |
+| Flux | not set | `-t 86400s` | `--cwd` | `--queue` | `logs/{{id}}.out` |
+
+- `%j` in `output` or `error` is the job's id. PBS can't put it into a
+  file name, so jobgate refuses it there (400); name files some other way.
+- Relative paths are taken from `workdir` everywhere, as Slurm does.
+- Grid Engine asks for the parallel environment `smp` for more than one
+  CPU; the cluster must have one by that name.
+- PBS's qsub copies the output files when the job ends; on a shared file
+  system, its MoMs should copy with `cp` (`$usecp` in `mom_priv/config`).
+
+## How jobgate learns how a job ended
+
+A job's `reason` is the scheduler's word; its `outcome` is the same on
+every scheduler: `completed`, `failed`, `cancelled`, `timeout` or
+`out_of_memory` (see [Submitting jobs](https://freva-org.github.io/jobgate/http-api/#3-follow-the-job)).
+
+| | Asks | Needs |
+|---|---|---|
+| Slurm | `sacct`, then `squeue --states=all` | accounting (`slurmdbd`) for jobs that ended long ago |
+| PBS | `qstat -f -x` | job history on the server: `qmgr -c "set server job_history_enable = True"` |
+| LSF | `bjobs -a` | finished jobs are kept for LSF's `CLEAN_PERIOD` |
+| Grid Engine | `qstat -j`, then `qacct -j` | the accounting file |
+| Flux | `flux jobs -a` | – |
+
+Without the history or accounting, jobgate still sees that a job ended,
+but not how: `reason` stays empty and `outcome` null.
+
+## When it fails
+
+jobgate answers 502 with the scheduler's or sudo's message. Common ones:
+
+=== "Any"
+
+    | Message | Cause |
+    |---|---|
+    | `sudo: a password is required` | the sudo rule doesn't match: group, path, or `NOPASSWD` |
+    | `The scheduler command failed to start` | the path in `scheduler.commands` is wrong |
+
+=== "Slurm"
+
+    | Message | Cause |
+    |---|---|
+    | `Invalid account or account/partition combination` | the account isn't the user's, or not allowed on the partition |
+    | `Unable to contact slurm controller` | network, `slurm.conf`, or `munged` |
+    | `Invalid user id` / munge errors | `munged` not running, or another key than the cluster's |
+
+=== "PBS"
+
+    | Message | Cause |
+    |---|---|
+    | `Unauthorized Request` | the user may not do this, e.g. delete someone else's job |
+    | `cannot connect to server` | `PBS_SERVER` in `/etc/pbs.conf`, or the network |
+    | `Unknown queue` | `scheduler.queue` or the request's `queue` doesn't exist |
+    | `Job exceeds queue resource limits` | the request asks for more than the queue allows |
+
+---
+
+Source: https://freva-org.github.io/jobgate/admin/operations/
+
+# Operations
+
+## Upgrades
+
+```console
+/opt/jobgate/bin/pip install --upgrade jobgate     # or: uv pip install --upgrade ...
+systemctl restart jobgate
+```
+
+jobgate brings its database schema up to date when it starts
+(`migrate_on_start = true`). With several instances on one PostgreSQL
+database, turn that off and migrate once, before restarting them:
+
+```console
+jobgate migrate --config /etc/jobgate/jobgate.toml
+```
+
+## Caller tokens
+
+A caller (a service such as freva-rest) presents a server token with every
+request; jobgate keeps only its SHA-256.
+
+```console
+jobgate caller-token --name freva
+```
+
+prints a new token, once, and the line for the configuration. To
+**rotate** without downtime: add the new hash next to the old one
+(`token_sha256 = ["old...", "new..."]`), restart, switch the caller to the
+new token, then remove the old hash and restart again.
+
+## Gateway tokens
+
+Users' gateway tokens expire after at most `token_max_lifetime_days`; a
+user holds at most `max_tokens_per_user` per caller. Callers revoke tokens
+with `DELETE /api/v1/tokens/{id}`, e.g. at logout.
+
+## Database
+
+| | SQLite | PostgreSQL |
+|---|---|---|
+| For | one instance | one or several instances |
+| `database_url` | `sqlite+aiosqlite:////var/lib/jobgate/jobgate.db` | `postgresql+asyncpg://jobgate@db.example.org/jobgate` |
+| Install | nothing extra | `jobgate[postgres]` |
+| Back up | `sqlite3 jobgate.db ".backup jobgate-backup.db"` | `pg_dump jobgate` |
+
+A password in a PostgreSQL URL is percent-encoded (`@` is `%40`); keep it
+out of the file, as `JOBGATE_DATABASE_URL` in the environment or a
+[secret file](https://freva-org.github.io/jobgate/admin/configuration/#secrets).
+
+The database holds the gateway tokens (hashes), the jobs jobgate
+submitted with their last known state, and the audit log. Losing it logs every user out and
+forgets the jobs' history; the jobs themselves keep running.
+
+## Audit log
+
+Every gateway token made or revoked, every job submitted or cancelled, and
+every refusal of one, once the caller is known, is written to the `audit`
+table and logged as `audit {...}`. An entry holds the time, the action
+(`token.create`, `token.revoke`, `job.submit`, `job.cancel`), the outcome
+(`ok`, `refused`, or `failed` when the scheduler refused), the caller, the
+user (issuer and subject), the token or job and the scheduler's job id,
+the client's address, and details: the program and its arguments, the
+names (not the values) of the variables a request set, why something was
+refused.
+
+Requests without a valid caller token are turned away before anything is
+looked at and not written down; scanners would fill the table.
+
+Nothing in the API changes or deletes entries. Read them with:
+
+```sh
+jobgate audit --config /etc/jobgate/jobgate.toml --since 7d
+jobgate audit --config ... --user jane --action job.submit --outcome refused
+```
+
+One JSON object per line, oldest first; `--limit N` the newest N (1000).
+With `audit_retention_days` set, entries older than that are deleted once
+a day while jobgate runs, at start, and with `jobgate audit --purge`.
+
+## Logs and health
+
+- Logs go to stderr: `journalctl -u jobgate`. Each submission and
+  cancellation is logged with the user and the caller, and each audit
+  entry as `audit {...}`; `log_level = "debug"` adds detail.
+- `GET /healthz` answers `{"status": "ok"}` while the process runs: for
+  the load balancer or the monitoring.
+- `GET /.well-known/jobgate` shows the version, mode, public URL,
+  providers and what job requests may choose.
+- `jobgate config --config /etc/jobgate/jobgate.toml` prints the settings
+  in effect, secrets masked.

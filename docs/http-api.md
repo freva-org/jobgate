@@ -61,7 +61,9 @@ curl -X POST https://jobgate.example.org/api/v1/jobs \
   -H "Authorization: Bearer $JG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-        "command": ["python", "/work/ab1234/plugin.py", "--year", "2020"],
+        "program": "freva-client",
+        "args": ["plugin", "run", "pca", "--year", "2020"],
+        "environment": {"FREVA_RUN_TOKEN": "frt_..."},
         "name": "freva-plugin",
         "cpus": 4,
         "mem": "8G",
@@ -94,13 +96,15 @@ The answer (201) is the job:
 
 ### The request
 
-Only `command` is required. The fields mean the same on every scheduler
+Only `program` is required. The fields mean the same on every scheduler
 (Slurm, PBS, LSF, Grid Engine, Flux); jobgate writes them as the
 scheduler wants them.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `command` | (required) | The program and its arguments, as a list. Run without a shell: no pipes, redirections or `$VARIABLES`; for those, run a script. |
+| `program` | (required) | The program, by name: one of those the gateway lets this caller run (by default only `freva-client`). jobgate runs it by its configured absolute path, never by a path in the request. |
+| `args` | `[]` | Its arguments, as a list. Passed without a shell: no pipes, redirections or `$VARIABLES`. The gateway may require them to start a certain way, e.g. `plugin`. |
+| `environment` | `{}` | Variables for the job, from those the gateway lets this caller set, e.g. a token the job reports with. Never `PATH` or anything else that decides what runs. |
 | `name` | `jobgate` | The job's name in the scheduler: letters, digits, `.`, `_`, `-`; at most 64. |
 | `cpus` | `1` | CPUs for the job. |
 | `mem` | `1G` | Memory: a number with an optional unit `K`, `M`, `G` or `T`. |
@@ -112,7 +116,20 @@ scheduler wants them.
 | `error` | with stdout | File for stderr, like `output`. |
 | `submit_options` | `{}` | Scheduler-specific options by name, as the scheduler spells them, e.g. `{"qos": "express"}` on Slurm or `{"P": "ab1234"}` on PBS; only those the gateway allows. |
 
-Unknown fields are refused, so a typo doesn't go unnoticed.
+Unknown fields are refused, so a typo doesn't go unnoticed. A program,
+an argument start or a variable the caller may not use is refused with
+403, and written to the gateway's audit log.
+
+The job runs the program through `env`: with the gateway's `PATH` (and
+whatever else it fixes), the request's variables, and without what makes a
+program load other code (`LD_PRELOAD`, `PYTHONPATH`, ...). The scheduler's
+own variables (`SLURM_JOB_ID`, `PBS_JOBID`, ...) stay.
+
+!!! warning "Secrets in `environment`"
+    A variable's value is part of the job's command: it ends up in the
+    scheduler's record of the job, which the user and the scheduler's
+    admins can read, and for a moment on the submit command line. Send
+    tokens that are short-lived and good for this one run only.
 
 ### What a gateway offers
 
