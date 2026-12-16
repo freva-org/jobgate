@@ -23,6 +23,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
 from reflow.executors import ElementState, JobStatus
 
@@ -86,3 +87,35 @@ def apply(state: JobState, observed: ElementState, now: datetime) -> JobState:
         checked_at=now,
         ended_at=ended_at,
     )
+
+
+Outcome = Literal["completed", "failed", "cancelled", "timeout", "out_of_memory"]
+
+#: Reasons that say how a job ended, by scheduler word; any other word of
+#: an ended job (``FAILED``, Slurm's ``NODE_FAIL``, Grid Engine's
+#: ``KILLED``, ...) means it failed.
+_OUTCOMES: dict[str, Outcome] = {
+    "COMPLETED": "completed",
+    "CANCELLED": "cancelled",
+    "CANCELED": "cancelled",  # Flux
+    "TIMEOUT": "timeout",
+    "DEADLINE": "timeout",  # Slurm: ended at its deadline
+    "OUT_OF_MEMORY": "out_of_memory",
+}
+
+
+def outcome(state: JobState) -> Outcome | None:
+    """How a job ended, in the same words for every scheduler.
+
+    ``completed``, ``failed``, ``cancelled``, ``timeout`` or
+    ``out_of_memory``; ``None`` for a job that hasn't ended, or whose
+    scheduler hasn't said how.
+
+    >>> from datetime import datetime, timezone
+    >>> now = datetime.now(timezone.utc)
+    >>> outcome(JobState(JobStatus.ENDED, "CANCELED", updated_at=now, checked_at=now))
+    'cancelled'
+    """
+    if state.status is not JobStatus.ENDED or not state.reason:
+        return None
+    return _OUTCOMES.get(state.reason.upper(), "failed")

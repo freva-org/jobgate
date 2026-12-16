@@ -32,7 +32,7 @@ class Option:
     """One setting."""
 
     key: str
-    """Its TOML key, dotted: ``port``, ``scheduler.partition``,
+    """Its TOML key, dotted: ``port``, ``scheduler.queue``,
     ``providers.<name>.client_id``."""
     env: str
     """Its environment variable (also the name of its secret file)."""

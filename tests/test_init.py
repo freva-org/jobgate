@@ -30,14 +30,14 @@ def test_every_setting_is_in_a_fresh_file() -> None:
 def test_chosen_values_are_set() -> None:
     text = render_config(
         Choices(
-            values={"port": 8443, "scheduler.partitions": ["shared"]},
+            values={"port": 8443, "scheduler.queues": ["shared"]},
             provider="dkrz",
             provider_values={"discovery_url": "https://kc/x", "client_id": "jobgate"},
         )
     )
     data = tomllib.loads(text)
     assert data["port"] == 8443
-    assert data["scheduler"] == {"partitions": ["shared"]}
+    assert data["scheduler"] == {"queues": ["shared"]}
     assert data["providers"] == {
         "dkrz": {"discovery_url": "https://kc/x", "client_id": "jobgate"}
     }
@@ -52,7 +52,7 @@ def test_init_writes_a_private_file(
     argv = [
         "init", "-o", str(out), "--mode", "multi-user", "--allowed-group", "hpc",
         "--public-url", "https://jobgate.example.org/", "--host", "0.0.0.0",
-        "--behind-proxy", "--partition", "compute",
+        "--behind-proxy", "--scheduler", "pbs", "--queue", "compute",
         "--provider", "dkrz", "--discovery-url", "https://kc/x", "--client-id", "jg",
         "--caller", "freva", "--caller-client", "freva-web",
     ]  # fmt: skip
@@ -64,7 +64,8 @@ def test_init_writes_a_private_file(
     assert settings.mode == "multi-user"
     assert settings.public_url == "https://jobgate.example.org"
     assert settings.allow_plain_http
-    assert settings.scheduler.partition == "compute"
+    assert settings.scheduler.queue == "compute"
+    assert settings.scheduler.type == "pbs"
     assert settings.callers["freva"].clients == ["freva-web"]
     assert settings.callers["freva"].token_sha256 == [sha256(token)]
     assert token not in out.read_text()

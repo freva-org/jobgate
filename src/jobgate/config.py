@@ -35,7 +35,7 @@ import re
 import stat
 from collections.abc import Mapping, Sequence
 from datetime import timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
@@ -58,6 +58,7 @@ from pydantic_settings import (
 )
 
 from .jobstate import RefreshPolicy
+from .schedulers import SCHEDULERS, Scheduler, SchedulerType
 
 DISCOVERY_SUFFIX = "/.well-known/openid-configuration"
 
@@ -168,49 +169,44 @@ class MultiUserConfig(BaseModel):
     """Users must have at least this uid, so no system account is ever used."""
 
 
-#: sbatch options callers may never set: jobgate sets them, or they change
-#: who the job runs as or what it runs.
-FORBIDDEN_OPTIONS = frozenset(
-    {"account", "array", "chdir", "error", "gid", "output", "partition", "uid", "wrap"}
-)
-
-
 class SchedulerConfig(BaseModel):
     """The workload manager jobs go to."""
 
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
-    type: Literal["slurm"] = "slurm"
-    """The scheduler. Slurm only, so far; reflow's other backends can follow."""
+    type: SchedulerType = "slurm"
+    """The scheduler: ``slurm``, ``pbs`` (PBS Pro, OpenPBS), ``lsf``,
+    ``sge`` (Grid Engine) or ``flux``."""
 
-    sbatch: str = "/usr/bin/sbatch"
-    """sbatch, by absolute path: in multi-user mode the sudo rule names it."""
-
-    scancel: str = "/usr/bin/scancel"
-    """scancel, by absolute path."""
-
-    sacct: str = "/usr/bin/sacct"
-    """sacct, by absolute path."""
-
-    squeue: str = "/usr/bin/squeue"
-    """squeue, by absolute path."""
+    commands: dict[str, str] = {}
+    """The scheduler's commands by absolute path, where they aren't at the
+    usual place, e.g. ``{qsub = "/opt/pbs/bin/qsub"}``. In multi-user mode
+    the sudo rule names the same paths. Usual places: Slurm
+    ``/usr/bin/{sbatch,scancel,sacct,squeue}``; PBS
+    ``/opt/pbs/bin/{qsub,qdel,qstat}``; LSF ``/usr/bin/{bsub,bkill,bjobs}``;
+    Grid Engine ``/usr/bin/{qsub,qdel,qstat,qacct}``; Flux
+    ``/usr/bin/flux``."""
 
     account: str = ""
     """The account (project) jobs are charged to unless the request names
     one; empty: the user's default account. Only in multi-user mode may a
     request name another; the scheduler checks the user may use it."""
 
-    partition: str = ""
-    """The partition jobs go to unless the request names one; empty: the
-    scheduler's default."""
+    queue: str = ""
+    """The queue (on Slurm: partition) jobs go to unless the request names
+    one; empty: the scheduler's default."""
 
-    partitions: list[str] = []
-    """Partitions a request may choose, besides the default one."""
+    queues: list[str] = []
+    """Queues (on Slurm: partitions) a request may choose, besides the
+    default one."""
 
     allowed_submit_options: list[str] = []
-    """Scheduler-specific options requests may set, by long name without
-    dashes, e.g. ``["constraint", "qos"]``. Never account, partition, uid,
-    gid, chdir, output, error, array or wrap: those are jobgate's."""
+    """Scheduler-specific options requests may set, by name without
+    dashes, as the scheduler spells them: e.g. ``["constraint", "qos"]``
+    on Slurm, ``["P", "place"]`` on PBS (a single letter is qsub's option,
+    anything else a resource, ``-l name=value``). Never those jobgate sets,
+    nor those that change who the job runs as or what it runs: refused
+    here with their name."""
 
     max_parallel_queries: int = Field(4, ge=1)
     """Scheduler commands jobgate runs at the same time, at most."""
@@ -219,11 +215,38 @@ class SchedulerConfig(BaseModel):
     @classmethod
     def _plain_option_names(cls, names: list[str]) -> list[str]:
         for name in names:
-            if not re.fullmatch(r"[a-z][a-z0-9-]*", name):
-                raise ValueError(f"{name!r}: give an option's long name, e.g. qos")
-            if name.replace("-", "_") in FORBIDDEN_OPTIONS or name in FORBIDDEN_OPTIONS:
-                raise ValueError(f"callers may never set {name!r}")
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", name):
+                raise ValueError(f"{name!r}: give an option's name, e.g. qos")
         return names
+
+    @model_validator(mode="after")
+    def _known_commands_and_options(self) -> SchedulerConfig:
+        kind = SCHEDULERS[self.type]
+        unknown = sorted(set(self.commands) - set(kind.commands))
+        if unknown:
+            raise ValueError(
+                f"commands: {', '.join(unknown)}: not {kind.title}'s; it runs "
+                + ", ".join(kind.commands)
+            )
+        for name, path in self.commands.items():
+            if not PurePosixPath(path).is_absolute():
+                raise ValueError(f"commands.{name}: give an absolute path")
+        for name in self.allowed_submit_options:
+            if {name, name.replace("_", "-")} & kind.forbidden:
+                raise ValueError(
+                    f"allowed_submit_options: callers may never set {name!r} on "
+                    f"{kind.title}"
+                )
+        return self
+
+    @property
+    def kind(self) -> Scheduler:
+        """What jobgate knows about this scheduler."""
+        return SCHEDULERS[self.type]
+
+    def command_paths(self) -> dict[str, str]:
+        """Every command the scheduler runs, by absolute path."""
+        return {**self.kind.commands, **self.commands}
 
 
 class Settings(BaseSettings):

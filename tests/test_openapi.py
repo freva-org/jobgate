@@ -81,7 +81,7 @@ def test_job_request_schema() -> None:
         "cpus",
         "mem",
         "time",
-        "partition",
+        "queue",
         "account",
         "workdir",
         "output",
@@ -94,16 +94,16 @@ def test_job_request_schema() -> None:
 def test_well_known_says_what_requests_may_choose(make_app: AppFactory) -> None:
     gw = make_app(
         scheduler={
-            "partition": "compute",
-            "partitions": ["shared"],
+            "queue": "compute",
+            "queues": ["shared"],
             "allowed_submit_options": ["qos"],
         }
     )
     info = gw.client.get("/.well-known/jobgate").json()
     assert info["scheduler"] == {
         "type": "slurm",
-        "default_partition": "compute",
-        "partitions": ["compute", "shared"],
+        "default_queue": "compute",
+        "queues": ["compute", "shared"],
         "submit_options": ["qos"],
         "account": "fixed",
     }

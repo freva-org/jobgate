@@ -19,7 +19,6 @@ from typing import TypeVar
 import anyio
 import anyio.to_thread
 from reflow.executors import ElementState, Executor, JobResources
-from reflow.executors.slurm import SlurmExecutor
 from reflow.executors.util import ExecutorError, Runner
 
 from .config import Settings
@@ -28,6 +27,7 @@ from .identity import Identity, SystemUser, check_system_user
 from .jobstate import apply, is_final, needs_refresh
 from .jobstore import JobRecord, JobStore
 from .models import JobRequest
+from .schedulers import with_job_id
 
 logger = logging.getLogger(__name__)
 
@@ -59,17 +59,17 @@ def resources_for(
     workdir = request.workdir or home
     if not workdir:
         raise ValueError("workdir: give one; the user has no home directory")
-    options["chdir"] = _absolute(workdir, "workdir")
-    offered = {scheduler.partition, *scheduler.partitions} - {""}
-    if request.partition and request.partition not in offered:
+    workdir = _absolute(workdir, "workdir")
+    offered = {scheduler.queue, *scheduler.queues} - {""}
+    if request.queue and request.queue not in offered:
         choices = ", ".join(sorted(offered))
         raise ValueError(
-            f"partition: {request.partition!r} isn't offered here"
+            f"queue: {request.queue!r} isn't offered here"
             + (f"; choose from {choices}" if choices else "")
         )
-    partition = request.partition or scheduler.partition
-    if partition:
-        options["partition"] = partition
+    queue = request.queue or scheduler.queue
+    if queue:
+        options["queue"] = queue  # reflow writes it as Slurm's --partition
     if request.account and settings.mode == "single-user":
         raise ValueError("account: fixed by the gateway in single-user mode")
     account = request.account or scheduler.account
@@ -80,14 +80,18 @@ def resources_for(
         if name.replace("_", "-") not in allowed:
             raise ValueError(f"submit_options: {name!r} is not allowed here")
         options[name] = value
+    kind = scheduler.kind
+    output = with_job_id(request.output, kind, "output") if request.output else None
+    error = with_job_id(request.error, kind, "error") if request.error else None
     return JobResources(
         job_name=request.name,
         cpus=request.cpus,
         time_limit=request.time,
         mem=request.mem,
-        output_path=Path(request.output) if request.output else None,
-        error_path=Path(request.error) if request.error else None,
+        output_path=Path(output) if output else None,
+        error_path=Path(error) if error else None,
         submit_options=options,
+        workdir=Path(workdir),
     )
 
 
@@ -100,14 +104,7 @@ def executor_for(
     multi-user mode as *user*, through ``sudo -n -u <user> --``.
     """
     scheduler = settings.scheduler
-    executor = SlurmExecutor(
-        mode="sbatch",
-        sbatch=scheduler.sbatch,
-        scancel=scheduler.scancel,
-        sacct=scheduler.sacct,
-        squeue=scheduler.squeue,
-        runner=runner,
-    )
+    executor = scheduler.kind.executor(scheduler.command_paths(), runner)
     if settings.mode == "multi-user":
         sudo = settings.multi_user.sudo
         return executor.with_prefix([sudo, "-n", "-u", user, "--"])

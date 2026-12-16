@@ -6,10 +6,12 @@ dedicated submit VM, or a container with the scheduler's client tools.
 ## What the host needs
 
 - **Python 3.11 or newer.**
-- **The scheduler's client tools**, set up for the cluster: for Slurm,
-  `sbatch`, `squeue`, `scancel`, `sacct`, the cluster's `slurm.conf`, and a
-  running `munged` with the cluster's key. If `sbatch --wrap hostname`
-  works on the host, jobgate's commands will too.
+- **The scheduler's client tools**, set up for the cluster: Slurm, PBS,
+  LSF, Grid Engine or Flux, configured as on a login node (Slurm: the
+  cluster's `slurm.conf` and `munged` with its key; PBS: `PBS_SERVER` in
+  `/etc/pbs.conf`). If submitting a job by hand works on the host,
+  jobgate's commands will too. [Schedulers](schedulers.md) lists the
+  commands jobgate runs.
 - **A service account** to run as, e.g. `jobgate`; never root.
 - **Multi-user mode only:** `sudo`, and the users and groups of the cluster
   (LDAP or SSSD), so `sudo -u jane` works. See

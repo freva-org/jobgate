@@ -56,7 +56,7 @@ Every request under `/api` carries two:
      -H "Content-Type: application/json" \\
      -d '{{"command": ["python", "plugin.py", "--year", "2020"],
           "name": "freva-plugin", "cpus": 4, "mem": "8G", "time": "02:00:00",
-          "partition": "compute", "workdir": "/work/ab1234/run-01",
+          "queue": "compute", "workdir": "/work/ab1234/run-01",
           "output": "logs/%j.out"}}'
    ```
 
@@ -69,7 +69,7 @@ Every request under `/api` carries two:
 
 4. **Cancel**, if needed: `DELETE /api/v1/jobs/{{id}}`.
 
-What a gateway offers (partitions, scheduler options, mode) is at
+What a gateway offers (scheduler, queues, scheduler options, mode) is at
 `GET /.well-known/jobgate`.
 
 ## Errors

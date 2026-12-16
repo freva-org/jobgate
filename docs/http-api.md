@@ -66,7 +66,7 @@ curl -X POST https://jobgate.example.org/api/v1/jobs \
         "cpus": 4,
         "mem": "8G",
         "time": "02:00:00",
-        "partition": "compute",
+        "queue": "compute",
         "workdir": "/work/ab1234/run-01",
         "output": "logs/%j.out"
       }'
@@ -85,6 +85,7 @@ The answer (201) is the job:
   "submitted_at": "2027-01-04T09:01:00Z",
   "status": "QUEUED",
   "reason": "SUBMITTED",
+  "outcome": null,
   "updated_at": "2027-01-04T09:01:00Z",
   "ended_at": null,
   "final": false
@@ -93,9 +94,9 @@ The answer (201) is the job:
 
 ### The request
 
-Only `command` is required. The resources use
-[reflow](https://reflow-hpc.org)'s words, which mean the same on every
-scheduler.
+Only `command` is required. The fields mean the same on every scheduler
+(Slurm, PBS, LSF, Grid Engine, Flux); jobgate writes them as the
+scheduler wants them.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -104,12 +105,12 @@ scheduler.
 | `cpus` | `1` | CPUs for the job. |
 | `mem` | `1G` | Memory: a number with an optional unit `K`, `M`, `G` or `T`. |
 | `time` | `00:30:00` | Wall-clock limit: minutes (`30`), `HH:MM:SS`, or `days-HH:MM:SS`. |
-| `partition` | the gateway's | One of the partitions the gateway offers. |
+| `queue` | the gateway's | One of the queues the gateway offers (on Slurm: partitions). |
 | `account` | the gateway's, or the user's default | The project to charge. Multi-user mode only; the scheduler checks the user may use it. |
 | `workdir` | the user's home | Absolute directory the job runs in. |
-| `output` | `slurm-%j.out` in `workdir` | File for stdout, absolute or relative to `workdir`; `%j` is the scheduler's job id. |
+| `output` | the scheduler's | File for stdout, absolute or relative to `workdir`. `%j` stands for the job's id, on every scheduler but PBS, which refuses it. |
 | `error` | with stdout | File for stderr, like `output`. |
-| `submit_options` | `{}` | Scheduler-specific options by long name, e.g. `{"qos": "express"}`; only those the gateway allows. |
+| `submit_options` | `{}` | Scheduler-specific options by name, as the scheduler spells them, e.g. `{"qos": "express"}` on Slurm or `{"P": "ab1234"}` on PBS; only those the gateway allows. |
 
 Unknown fields are refused, so a typo doesn't go unnoticed.
 
@@ -128,8 +129,8 @@ choose:
   ],
   "scheduler": {
     "type": "slurm",
-    "default_partition": "compute",
-    "partitions": ["compute", "shared"],
+    "default_queue": "compute",
+    "queues": ["compute", "shared"],
     "submit_options": ["qos"],
     "account": "choosable"
   }
@@ -147,10 +148,16 @@ Poll until `final` is `true`.
 
 | `status` | Means | `reason`, e.g. |
 |---|---|---|
-| `QUEUED` | waiting to start | `SUBMITTED`, `PENDING`, `REQUEUED` |
+| `QUEUED` | waiting to start | `SUBMITTED`, `PENDING`, `HELD`, or why the scheduler hasn't started it |
 | `RUNNING` | running | `RUNNING`, `COMPLETING` |
 | `ENDED` | over, whatever the outcome | `COMPLETED`, `FAILED`, `CANCELLED`, `TIMEOUT`, `OUT_OF_MEMORY`, `NODE_FAIL` |
 | `UNKNOWN` | the scheduler couldn't be asked | the last known state is kept |
+
+`reason` is the scheduler's own word, so it differs between schedulers.
+`outcome` says how an ended job ended in the same words everywhere:
+`completed`, `failed`, `cancelled`, `timeout` or `out_of_memory`; null
+while the job hasn't ended, or before the scheduler said how. Act on
+`outcome`, show `reason`.
 
 - Poll as often as suits you. jobgate asks the scheduler at most every
   `job_refresh_seconds` per job (10 s by default) and answers from its
@@ -180,7 +187,7 @@ ended does nothing.
 Every error answers with a JSON body; `detail` says what is wrong:
 
 ```json
-{"status_code": 400, "detail": "partition: 'gpu' isn't offered here; choose from compute, shared"}
+{"status_code": 400, "detail": "queue: 'gpu' isn't offered here; choose from compute, shared"}
 ```
 
 A request that doesn't fit the schema gets 400 with `extra` naming the
@@ -196,7 +203,7 @@ field:
 
 | Status | When |
 |---|---|
-| 400 | The request doesn't fit the schema or the gateway's rules (partition, account, options). |
+| 400 | The request doesn't fit the schema or the gateway's rules (queue, account, options, `%j` on PBS). |
 | 401 | A credential is missing or not valid (also: an expired gateway token). |
 | 403 | The user may not use the gateway: claims, system account, groups. |
 | 404 | No such job or token, or not the user's through your service. |

@@ -13,6 +13,7 @@ from jobgate.jobstate import (
     apply,
     is_final,
     needs_refresh,
+    outcome,
     submitted,
 )
 
@@ -87,3 +88,27 @@ def test_requeued_job_is_no_longer_ended() -> None:
 def test_active_jobs_are_never_final(status: JobStatus) -> None:
     state = apply(submitted(T0), ElementState(status, status.value), later(1))
     assert not is_final(state, POLICY, later(10**6))
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "expected"),
+    [
+        (JobStatus.ENDED, "COMPLETED", "completed"),
+        (JobStatus.ENDED, "CANCELLED", "cancelled"),
+        (JobStatus.ENDED, "CANCELED", "cancelled"),  # Flux
+        (JobStatus.ENDED, "TIMEOUT", "timeout"),
+        (JobStatus.ENDED, "DEADLINE", "timeout"),
+        (JobStatus.ENDED, "OUT_OF_MEMORY", "out_of_memory"),
+        (JobStatus.ENDED, "FAILED", "failed"),
+        (JobStatus.ENDED, "NODE_FAIL", "failed"),  # Slurm
+        (JobStatus.ENDED, "KILLED", "failed"),  # Grid Engine
+        (JobStatus.ENDED, "", None),  # not said yet
+        (JobStatus.RUNNING, "RUNNING", None),
+        (JobStatus.QUEUED, "COMPLETED", None),  # requeued: not ended
+    ],
+)
+def test_outcome_in_the_same_words_everywhere(
+    status: JobStatus, reason: str, expected: str | None
+) -> None:
+    state = JobState(status, reason, updated_at=T0, checked_at=T0)
+    assert outcome(state) == expected

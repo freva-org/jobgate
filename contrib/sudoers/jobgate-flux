@@ -1,0 +1,12 @@
+# /etc/sudoers.d/jobgate: what jobgate may do in multi-user mode, and no
+# more, on Flux. Install with `install -m 0440 jobgate-flux /etc/sudoers.d/jobgate`
+# and check with `visudo -cf /etc/sudoers.d/jobgate`.
+#
+# jobgate runs `sudo -n -u USER -- /usr/bin/flux ...`: only this command,
+# only by absolute path, only as members of the group jobgate's
+# multi_user.allowed_groups names (here: hpc), never as root. Adjust the
+# paths to the settings scheduler.commands, and the group.
+
+Defaults:jobgate !requiretty, !lecture
+Cmnd_Alias JOBGATE_SCHEDULER = /usr/bin/flux
+jobgate ALL=(%hpc) NOPASSWD: JOBGATE_SCHEDULER

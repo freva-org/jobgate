@@ -1,5 +1,6 @@
 # jobgate as a system service, multi-user mode: jobs run as each user,
-# through `sudo -n -u USER -- sbatch ...`. Hardened as far as sudo allows.
+# through `sudo -n -u USER -- sbatch ...` (or qsub, bsub, ...). Hardened as
+# far as sudo allows.
 #
 # sudo is setuid root, so this unit must leave out what blocks it:
 # NoNewPrivileges, RestrictSUIDSGID, an empty CapabilityBoundingSet,
@@ -40,8 +41,8 @@ UMask=0077
 ProtectSystem=strict
 # sudo keeps its timestamps here (the "-": fine if they don't exist).
 ReadWritePaths=-/run/sudo -/var/lib/sudo -/var/db/sudo
-# Jobs run in the users' directories; sbatch, run as the user, may need to
-# read them. Read-only is enough: the job itself runs on a compute node.
+# Jobs run in the users' directories; the submit command, run as the user,
+# may need to read them. Read-only is enough: the job itself runs on a compute node.
 ProtectHome=read-only
 PrivateTmp=yes
 PrivateDevices=yes

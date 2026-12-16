@@ -39,7 +39,7 @@ from .db import create_engine, migrate
 from .errors import GatewayError
 from .identity import SystemUser, check_system_user, lookup_system_user
 from .jobs import Jobs
-from .jobstate import is_final
+from .jobstate import is_final, outcome
 from .jobstore import JobRecord, JobStore
 from .models import (
     ErrorBody,
@@ -104,6 +104,7 @@ def job_info(record: JobRecord, gw: Gateway) -> JobInfo:
         submitted_at=record.submitted_at,
         status=state.status.value,
         reason=state.reason,
+        outcome=outcome(state),
         updated_at=state.updated_at,
         ended_at=state.ended_at,
         final=is_final(state, gw.settings.refresh_policy, gw.clock()),
@@ -199,12 +200,12 @@ def well_known(request: Request[object, object, State]) -> ServiceInfo:
     """Describe the gateway.
 
     The version, the mode, the trusted identity providers, and what a job
-    request may choose: partitions, scheduler options, and whether the
+    request may choose: queues, scheduler options, and whether the
     account is the caller's choice.
     """
     settings = gateway(request).settings
     scheduler = settings.scheduler
-    offered = {scheduler.partition, *scheduler.partitions} - {""}
+    offered = {scheduler.queue, *scheduler.queues} - {""}
     return ServiceInfo(
         version=__version__,
         url=base_url(request, settings.public_url),
@@ -216,8 +217,8 @@ def well_known(request: Request[object, object, State]) -> ServiceInfo:
         ],
         scheduler=SchedulerInfo(
             type=scheduler.type,
-            default_partition=scheduler.partition or None,
-            partitions=sorted(offered),
+            default_queue=scheduler.queue or None,
+            queues=sorted(offered),
             submit_options=list(scheduler.allowed_submit_options),
             account="choosable" if settings.mode == "multi-user" else "fixed",
         ),

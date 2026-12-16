@@ -50,6 +50,7 @@ def test_submit(gw: Harness) -> None:
         "SUBMITTED",
         False,
     )
+    assert job["outcome"] is None
     assert (job["user"], job["caller"], job["name"]) == ("jane", "freva", "plugin")
     assert job["scheduler"] == "slurm"
     [sbatch] = gw.slurm.ran("sbatch")
@@ -80,8 +81,8 @@ def test_submit_with_paths_and_resources(gw: Harness) -> None:
     assert args["--error"] == "/work/ab1234/logs/%j.err"
 
 
-def test_account_and_partition_come_from_the_settings(make_app: AppFactory) -> None:
-    gw = make_app(scheduler={"account": "bb1153", "partition": "shared"})
+def test_account_and_queue_come_from_the_settings(make_app: AppFactory) -> None:
+    gw = make_app(scheduler={"account": "bb1153", "queue": "shared"})
     submit(gw, token_for(gw))
     [sbatch] = gw.slurm.ran("sbatch")
     assert sbatch[sbatch.index("--account") + 1] == "bb1153"
@@ -95,16 +96,16 @@ def test_allowed_submit_options(make_app: AppFactory) -> None:
     assert sbatch[sbatch.index("--qos") + 1] == "express"
 
 
-def test_partition_choice(make_app: AppFactory) -> None:
-    gw = make_app(scheduler={"partition": "compute", "partitions": ["shared"]})
+def test_queue_choice(make_app: AppFactory) -> None:
+    gw = make_app(scheduler={"queue": "compute", "queues": ["shared"]})
     token = token_for(gw)
-    submit(gw, token, partition="shared")
+    submit(gw, token, queue="shared")
     submit(gw, token)
     first, second = gw.slurm.ran("sbatch")
     assert first[first.index("--partition") + 1] == "shared"
     assert second[second.index("--partition") + 1] == "compute"
     response = gw.client.post(
-        "/api/v1/jobs", headers=gw.headers(token), json={**JOB, "partition": "gpu"}
+        "/api/v1/jobs", headers=gw.headers(token), json={**JOB, "queue": "gpu"}
     )
     assert response.status_code == 400
     assert "choose from compute, shared" in response.json()["detail"]
@@ -231,7 +232,7 @@ def test_ended_job_is_final_and_left_alone(gw: Harness) -> None:
         "FAILED",
         True,
     )
-    assert ended["ended_at"] is not None
+    assert ended["ended_at"] is not None and ended["outcome"] == "failed"
     queries = len(gw.slurm.commands)
     gw.clock.advance(days=30)
     assert get(gw, token, job["id"])["reason"] == "FAILED"
@@ -287,6 +288,7 @@ def test_cancel(gw: Harness) -> None:
     assert response.status_code == 202
     cancelled = response.json()
     assert (cancelled["status"], cancelled["reason"]) == ("ENDED", "CANCELLED")
+    assert cancelled["outcome"] == "cancelled"
     assert cancelled["final"]
     [scancel] = gw.slurm.ran("scancel")
     assert scancel == ["/usr/bin/scancel", job["scheduler_job_id"]]

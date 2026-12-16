@@ -19,6 +19,7 @@ nav = [
     { "Configuration" = "admin/configuration.md" },
     { "Web server and TLS" = "admin/webserver.md" },
     { "systemd" = "admin/systemd.md" },
+    { "Schedulers" = "admin/schedulers.md" },
     { "Multi-user mode" = "admin/multi-user.md" },
     { "Operations" = "admin/operations.md" },
     { "Settings reference" = "admin/settings.md" },

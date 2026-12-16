@@ -1,0 +1,12 @@
+# /etc/sudoers.d/jobgate: what jobgate may do in multi-user mode, and no
+# more, on LSF. Install with `install -m 0440 jobgate-lsf /etc/sudoers.d/jobgate`
+# and check with `visudo -cf /etc/sudoers.d/jobgate`.
+#
+# jobgate runs `sudo -n -u USER -- /usr/bin/bsub ...` (and bkill, bjobs): only these
+# commands, only by absolute path, only as members of the group jobgate's
+# multi_user.allowed_groups names (here: hpc), never as root. Adjust the
+# paths to the settings scheduler.commands, and the group.
+
+Defaults:jobgate !requiretty, !lecture
+Cmnd_Alias JOBGATE_SCHEDULER = /usr/bin/bsub, /usr/bin/bkill, /usr/bin/bjobs
+jobgate ALL=(%hpc) NOPASSWD: JOBGATE_SCHEDULER

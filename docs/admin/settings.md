@@ -226,58 +226,25 @@ Users must have at least this uid, so no system account is ever used.
 
 ### `scheduler.type`
 
-The scheduler. Slurm only, so far; reflow's other backends can follow.
+The scheduler: `slurm`, `pbs` (PBS Pro, OpenPBS), `lsf`, `sge` (Grid Engine) or `flux`.
 
 | | |
 |---|---|
-| Type | "slurm" |
+| Type | "slurm" | "pbs" | "lsf" | "sge" | "flux" |
 | Default | `"slurm"` |
 | Environment | `JOBGATE_SCHEDULER__TYPE` |
 | Command line | `--scheduler.type` |
 
-### `scheduler.sbatch`
+### `scheduler.commands`
 
-sbatch, by absolute path: in multi-user mode the sudo rule names it.
-
-| | |
-|---|---|
-| Type | string |
-| Default | `"/usr/bin/sbatch"` |
-| Environment | `JOBGATE_SCHEDULER__SBATCH` |
-| Command line | `--scheduler.sbatch` |
-
-### `scheduler.scancel`
-
-scancel, by absolute path.
+The scheduler's commands by absolute path, where they aren't at the usual place, e.g. `{qsub = "/opt/pbs/bin/qsub"}`. In multi-user mode the sudo rule names the same paths. Usual places: Slurm `/usr/bin/{sbatch,scancel,sacct,squeue}`; PBS `/opt/pbs/bin/{qsub,qdel,qstat}`; LSF `/usr/bin/{bsub,bkill,bjobs}`; Grid Engine `/usr/bin/{qsub,qdel,qstat,qacct}`; Flux `/usr/bin/flux`.
 
 | | |
 |---|---|
-| Type | string |
-| Default | `"/usr/bin/scancel"` |
-| Environment | `JOBGATE_SCHEDULER__SCANCEL` |
-| Command line | `--scheduler.scancel` |
-
-### `scheduler.sacct`
-
-sacct, by absolute path.
-
-| | |
-|---|---|
-| Type | string |
-| Default | `"/usr/bin/sacct"` |
-| Environment | `JOBGATE_SCHEDULER__SACCT` |
-| Command line | `--scheduler.sacct` |
-
-### `scheduler.squeue`
-
-squeue, by absolute path.
-
-| | |
-|---|---|
-| Type | string |
-| Default | `"/usr/bin/squeue"` |
-| Environment | `JOBGATE_SCHEDULER__SQUEUE` |
-| Command line | `--scheduler.squeue` |
+| Type | table of string |
+| Default | `{}` |
+| Environment | `JOBGATE_SCHEDULER__COMMANDS` |
+| Command line | `--scheduler.commands` |
 
 ### `scheduler.account`
 
@@ -290,31 +257,31 @@ The account (project) jobs are charged to unless the request names one; empty: t
 | Environment | `JOBGATE_SCHEDULER__ACCOUNT` |
 | Command line | `--scheduler.account` |
 
-### `scheduler.partition`
+### `scheduler.queue`
 
-The partition jobs go to unless the request names one; empty: the scheduler's default.
+The queue (on Slurm: partition) jobs go to unless the request names one; empty: the scheduler's default.
 
 | | |
 |---|---|
 | Type | string |
 | Default | `""` |
-| Environment | `JOBGATE_SCHEDULER__PARTITION` |
-| Command line | `--scheduler.partition` |
+| Environment | `JOBGATE_SCHEDULER__QUEUE` |
+| Command line | `--scheduler.queue` |
 
-### `scheduler.partitions`
+### `scheduler.queues`
 
-Partitions a request may choose, besides the default one.
+Queues (on Slurm: partitions) a request may choose, besides the default one.
 
 | | |
 |---|---|
 | Type | list of string |
 | Default | `[]` |
-| Environment | `JOBGATE_SCHEDULER__PARTITIONS` |
-| Command line | `--scheduler.partitions` |
+| Environment | `JOBGATE_SCHEDULER__QUEUES` |
+| Command line | `--scheduler.queues` |
 
 ### `scheduler.allowed_submit_options`
 
-Scheduler-specific options requests may set, by long name without dashes, e.g. `["constraint", "qos"]`. Never account, partition, uid, gid, chdir, output, error, array or wrap: those are jobgate's.
+Scheduler-specific options requests may set, by name without dashes, as the scheduler spells them: e.g. `["constraint", "qos"]` on Slurm, `["P", "place"]` on PBS (a single letter is qsub's option, anything else a resource, `-l name=value`). Never those jobgate sets, nor those that change who the job runs as or what it runs: refused here with their name.
 
 | | |
 |---|---|

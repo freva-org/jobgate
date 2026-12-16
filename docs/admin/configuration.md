@@ -43,7 +43,8 @@ Set the provider's client secret as JOBGATE_PROVIDERS__DKRZ__CLIENT_SECRET, in t
 Give the caller token to the calling service (freva-rest); it's never
 stored. `jobgate init --help` lists every option: listener and TLS
 (`--host`, `--port`, `--tls-cert`, `--tls-key`, `--behind-proxy`), the
-database, the default partition and account, the provider and the caller.
+database, the scheduler (`--scheduler pbs`), the default queue and account,
+the provider and the caller.
 `-o -` prints the file instead.
 
 ## Who may read the files
@@ -79,8 +80,9 @@ tables (`providers`, `callers`) take JSON on the command line.
     public_url = "https://jobgate.example.org"
 
     [scheduler]
+    type = "pbs"
     account = "ab1234"
-    partitions = ["compute", "shared"]
+    queues = ["compute", "shared"]
 
     [providers.dkrz]
     discovery_url = "https://kc.example.org/realms/dkrz/.well-known/openid-configuration"
@@ -96,8 +98,9 @@ tables (`providers`, `callers`) take JSON on the command line.
     ```console
     export JOBGATE_PORT=8443
     export JOBGATE_PUBLIC_URL=https://jobgate.example.org
+    export JOBGATE_SCHEDULER__TYPE=pbs
     export JOBGATE_SCHEDULER__ACCOUNT=ab1234
-    export JOBGATE_SCHEDULER__PARTITIONS='["compute", "shared"]'
+    export JOBGATE_SCHEDULER__QUEUES='["compute", "shared"]'
     export JOBGATE_PROVIDERS__DKRZ__DISCOVERY_URL=https://kc.example.org/realms/dkrz/.well-known/openid-configuration
     export JOBGATE_PROVIDERS__DKRZ__CLIENT_ID=jobgate
     jobgate serve
@@ -111,8 +114,9 @@ tables (`providers`, `callers`) take JSON on the command line.
     ```console
     jobgate serve --port 8443 \
       --public-url https://jobgate.example.org \
+      --scheduler.type pbs \
       --scheduler.account ab1234 \
-      --scheduler.partitions '["compute", "shared"]' \
+      --scheduler.queues '["compute", "shared"]' \
       --providers '{"dkrz": {"discovery_url": "https://kc.example.org/realms/dkrz/.well-known/openid-configuration", "client_id": "jobgate"}}'
     ```
 
@@ -167,12 +171,14 @@ mode = "multi-user"
 allowed_groups = ["hpc-users"]
 min_uid = 1000
 
-# Where jobs go. Commands by absolute path: the sudo rule names them.
+# Where jobs go: see Schedulers for each scheduler's settings.
 [scheduler]
+type = "slurm"                     # or pbs, lsf, sge, flux
 account = "bb1153"                 # the default; multi-user requests may name another
-partition = "compute"              # the default partition
-partitions = ["shared"]            # requests may also choose these
+queue = "compute"                  # the default queue (on Slurm: partition)
+queues = ["shared"]                # requests may also choose these
 allowed_submit_options = ["qos", "constraint"]
+# commands = {sbatch = "/opt/slurm/bin/sbatch"}   # where not at the usual place
 
 # Services that may call jobgate.
 [callers.freva]

@@ -1,13 +1,12 @@
 # /etc/sudoers.d/jobgate: what jobgate may do in multi-user mode, and no
-# more. Install with `install -m 0440 jobgate /etc/sudoers.d/jobgate` and
-# check with `visudo -cf /etc/sudoers.d/jobgate`.
+# more, on Slurm. Install with `install -m 0440 jobgate /etc/sudoers.d/jobgate`
+# and check with `visudo -cf /etc/sudoers.d/jobgate`.
 #
-# jobgate runs `sudo -n -u USER -- /usr/bin/sbatch ...` (and squeue, scancel,
-# sacct): only these commands, only by absolute path, only as members of the
-# group jobgate's multi_user.allowed_groups names (here: hpc), never as root.
-# Adjust the paths to the settings scheduler.sbatch, .squeue, .scancel and
-# .sacct, and the group.
+# jobgate runs `sudo -n -u USER -- /usr/bin/sbatch ...` (and scancel, sacct, squeue): only these
+# commands, only by absolute path, only as members of the group jobgate's
+# multi_user.allowed_groups names (here: hpc), never as root. Adjust the
+# paths to the settings scheduler.commands, and the group.
 
 Defaults:jobgate !requiretty, !lecture
-Cmnd_Alias JOBGATE_SCHEDULER = /usr/bin/sbatch, /usr/bin/squeue, /usr/bin/scancel, /usr/bin/sacct
+Cmnd_Alias JOBGATE_SCHEDULER = /usr/bin/sbatch, /usr/bin/scancel, /usr/bin/sacct, /usr/bin/squeue
 jobgate ALL=(%hpc) NOPASSWD: JOBGATE_SCHEDULER

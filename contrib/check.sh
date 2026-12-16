@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Check the files in contrib/: the systemd units (verify, any warning fails;
-# hardening scores below their limits) and the sudoers rule.
+# hardening scores below their limits) and the sudoers rules, one per
+# scheduler.
 #
 # systemd-analyze verify wants the programs in ExecStart to exist: CI puts
 # placeholders at /opt/jobgate/bin/jobgate and ~/.local/bin/jobgate.
@@ -39,10 +40,12 @@ for unit in jobgate.service:20 jobgate-multi-user.service:45; do
     fi
 done
 
-if visudo -cf sudoers/jobgate >/dev/null; then
-    echo "ok   sudoers/jobgate"
-else
-    visudo -cf sudoers/jobgate || true
-    status=1
-fi
+for rule in sudoers/*; do
+    if visudo -cf "$rule" >/dev/null; then
+        echo "ok   $rule"
+    else
+        visudo -cf "$rule" || true
+        status=1
+    fi
+done
 exit $status

@@ -34,6 +34,7 @@ from . import __version__
 from .config import Settings, UnsafeFileError, load_settings
 from .db import create_engine, migrate
 from .init import Choices, check_config, render_config
+from .schedulers import SCHEDULERS
 from .tokens import new_caller_token
 
 COMMANDS = ("init", "serve", "migrate", "config", "caller-token", "openapi")
@@ -220,7 +221,12 @@ def init_parser() -> argparse.ArgumentParser:
         metavar="GROUP",
         help="multi-user mode: users must be in one of these groups (repeat)",
     )
-    jobs.add_argument("--partition", help="the default partition")
+    jobs.add_argument(
+        "--scheduler",
+        choices=sorted(SCHEDULERS),
+        help="the workload manager (default: slurm)",
+    )
+    jobs.add_argument("--queue", help="the default queue (on Slurm: partition)")
     jobs.add_argument("--account", help="the default account")
     idp = parser.add_argument_group("identity provider")
     idp.add_argument("--provider", metavar="NAME", help="its name, e.g. dkrz")
@@ -259,7 +265,8 @@ def init_choices(args: argparse.Namespace) -> tuple[Choices, str | None]:
         "database_url": args.database_url,
         "allow_plain_http": True if args.behind_proxy else None,
         "multi_user.allowed_groups": args.allowed_group or None,
-        "scheduler.partition": args.partition,
+        "scheduler.type": args.scheduler,
+        "scheduler.queue": args.queue,
         "scheduler.account": args.account,
     }
     choices = Choices(values={k: v for k, v in simple.items() if v is not None})

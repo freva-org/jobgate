@@ -64,7 +64,8 @@ whether you have root:
 
 === "System service, multi-user"
 
-    Jobs run as each user, through `sudo -n -u USER -- sbatch ...`. sudo is
+    Jobs run as each user, through `sudo -n -u USER -- sbatch ...` (or qsub,
+    bsub, ...). sudo is
     setuid root, so this unit leaves out the protections that would block
     it: `NoNewPrivileges`, `RestrictSUIDSGID`, an empty
     `CapabilityBoundingSet`, `PrivateUsers`, and syscall filters against

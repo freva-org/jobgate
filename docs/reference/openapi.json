@@ -2,7 +2,7 @@
   "info": {
     "title": "jobgate",
     "version": "2612.0.0",
-    "description": "\njobgate submits, queries and cancels jobs on an HPC scheduler (Slurm) on\nbehalf of users, for services such as Freva. It never reads a job's output:\njobs write it to files on the cluster.\n\n## Credentials\n\nEvery request under `/api` carries two:\n\n- **`Jobgate-Caller-Token`**: the server token of the calling service, given to\n  it by the gateway's operators. It says *which service* is asking.\n- **`Authorization: Bearer ...`**: *which user* it is for. To make a gateway\n  token, the user's access token from the identity provider; for everything\n  else, that gateway token (`jg_...`).\n\n## Submitting a job, step by step\n\n1. **Get a gateway token** for the user, once per session:\n   `POST /api/v1/tokens` with the caller token and the user's access token.\n   The answer's `token` is shown only once; keep it with the session.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/tokens \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $USER_TOKEN\" \\\n     -H \"Content-Type: application/json\" -d '{\"label\": \"web session\"}'\n   ```\n\n2. **Submit**: `POST /api/v1/jobs` with the caller token and the gateway\n   token. Only `command` is required; it runs without a shell.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/jobs \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $JG_TOKEN\" \\\n     -H \"Content-Type: application/json\" \\\n     -d '{\"command\": [\"python\", \"plugin.py\", \"--year\", \"2020\"],\n          \"name\": \"freva-plugin\", \"cpus\": 4, \"mem\": \"8G\", \"time\": \"02:00:00\",\n          \"partition\": \"compute\", \"workdir\": \"/work/ab1234/run-01\",\n          \"output\": \"logs/%j.out\"}'\n   ```\n\n   The answer is the job, with jobgate's `id`.\n\n3. **Follow it**: `GET /api/v1/jobs/{id}` until `final` is true; `status`\n   and `reason` say how it ended. Poll as often as you like: jobgate asks the\n   scheduler at most every few seconds and answers from its database in\n   between.\n\n4. **Cancel**, if needed: `DELETE /api/v1/jobs/{id}`.\n\nWhat a gateway offers (partitions, scheduler options, mode) is at\n`GET /.well-known/jobgate`.\n\n## Errors\n\nEvery error answers with a JSON body whose `detail` says what is wrong. A\nrequest that doesn't fit the schema gets 400, with `extra` naming the field.\n"
+    "description": "\njobgate submits, queries and cancels jobs on an HPC scheduler (Slurm) on\nbehalf of users, for services such as Freva. It never reads a job's output:\njobs write it to files on the cluster.\n\n## Credentials\n\nEvery request under `/api` carries two:\n\n- **`Jobgate-Caller-Token`**: the server token of the calling service, given to\n  it by the gateway's operators. It says *which service* is asking.\n- **`Authorization: Bearer ...`**: *which user* it is for. To make a gateway\n  token, the user's access token from the identity provider; for everything\n  else, that gateway token (`jg_...`).\n\n## Submitting a job, step by step\n\n1. **Get a gateway token** for the user, once per session:\n   `POST /api/v1/tokens` with the caller token and the user's access token.\n   The answer's `token` is shown only once; keep it with the session.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/tokens \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $USER_TOKEN\" \\\n     -H \"Content-Type: application/json\" -d '{\"label\": \"web session\"}'\n   ```\n\n2. **Submit**: `POST /api/v1/jobs` with the caller token and the gateway\n   token. Only `command` is required; it runs without a shell.\n\n   ```sh\n   curl -X POST https://jobgate.example.org/api/v1/jobs \\\n     -H \"Jobgate-Caller-Token: $CALLER_TOKEN\" -H \"Authorization: Bearer $JG_TOKEN\" \\\n     -H \"Content-Type: application/json\" \\\n     -d '{\"command\": [\"python\", \"plugin.py\", \"--year\", \"2020\"],\n          \"name\": \"freva-plugin\", \"cpus\": 4, \"mem\": \"8G\", \"time\": \"02:00:00\",\n          \"queue\": \"compute\", \"workdir\": \"/work/ab1234/run-01\",\n          \"output\": \"logs/%j.out\"}'\n   ```\n\n   The answer is the job, with jobgate's `id`.\n\n3. **Follow it**: `GET /api/v1/jobs/{id}` until `final` is true; `status`\n   and `reason` say how it ended. Poll as often as you like: jobgate asks the\n   scheduler at most every few seconds and answers from its database in\n   between.\n\n4. **Cancel**, if needed: `DELETE /api/v1/jobs/{id}`.\n\nWhat a gateway offers (scheduler, queues, scheduler options, mode) is at\n`GET /.well-known/jobgate`.\n\n## Errors\n\nEvery error answers with a JSON body whose `detail` says what is wrong. A\nrequest that doesn't fit the schema gets 400, with `extra` naming the field.\n"
   },
   "openapi": "3.1.0",
   "servers": [
@@ -44,7 +44,7 @@
           "Service"
         ],
         "summary": "What this gateway offers",
-        "description": "Describe the gateway.\n\nThe version, the mode, the trusted identity providers, and what a job\nrequest may choose: partitions, scheduler options, and whether the\naccount is the caller's choice.",
+        "description": "Describe the gateway.\n\nThe version, the mode, the trusted identity providers, and what a job\nrequest may choose: queues, scheduler options, and whether the\naccount is the caller's choice.",
         "operationId": "WellKnownJobgateWellKnown",
         "responses": {
           "200": {
@@ -762,6 +762,24 @@
               "COMPLETED"
             ]
           },
+          "outcome": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "enum": [
+              "completed",
+              "failed",
+              "cancelled",
+              "timeout",
+              "out_of_memory",
+              null
+            ],
+            "description": "How an ended job ended, the same words on every scheduler: ``completed``, ``failed``, ``cancelled``, ``timeout`` or ``out_of_memory``. Null while it hasn't ended, or before the scheduler said how.",
+            "examples": [
+              "completed"
+            ]
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -859,7 +877,7 @@
               "1-12:00:00"
             ]
           },
-          "partition": {
+          "queue": {
             "oneOf": [
               {
                 "type": "string"
@@ -868,7 +886,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where the job runs: one of the gateway's partitions (``GET /.well-known/jobgate`` lists them). Default: the gateway's default partition.",
+            "description": "Where the job runs: one of the gateway's queues (on Slurm: partitions; ``GET /.well-known/jobgate`` lists them). Default: the gateway's default queue.",
             "examples": [
               "compute",
               "shared"
@@ -911,7 +929,7 @@
                 "type": "null"
               }
             ],
-            "description": "File for stdout, absolute or relative to ``workdir``; ``%j`` is the scheduler's job id. Default: the scheduler's (``slurm-%j.out`` in ``workdir``). jobgate never reads it.",
+            "description": "File for stdout, absolute or relative to ``workdir``. ``%j`` stands for the job's id, on every scheduler but PBS, where it is refused. Default: the scheduler's (on Slurm ``slurm-%j.out`` in ``workdir``). jobgate never reads it.",
             "examples": [
               "logs/%j.out"
             ]
@@ -935,7 +953,7 @@
               "type": "string"
             },
             "type": "object",
-            "description": "Scheduler-specific options, by long name without dashes, from those the gateway allows (``GET /.well-known/jobgate`` lists them).",
+            "description": "Scheduler-specific options, by name without dashes, as the scheduler spells them, from those the gateway allows (``GET /.well-known/jobgate`` lists them).",
             "examples": [
               {
                 "qos": "express",
@@ -1026,11 +1044,12 @@
         "properties": {
           "type": {
             "type": "string",
+            "description": "``slurm``, ``pbs``, ``lsf``, ``sge`` or ``flux``.",
             "examples": [
               "slurm"
             ]
           },
-          "default_partition": {
+          "default_queue": {
             "oneOf": [
               {
                 "type": "string"
@@ -1039,14 +1058,14 @@
                 "type": "null"
               }
             ],
-            "description": "Where jobs go without a ``partition``; null: the scheduler's default."
+            "description": "Where jobs go without a ``queue``; null: the scheduler's default."
           },
-          "partitions": {
+          "queues": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "description": "Partitions a request may name."
+            "description": "Queues a request may name."
           },
           "submit_options": {
             "items": {
@@ -1067,8 +1086,8 @@
         "type": "object",
         "required": [
           "account",
-          "default_partition",
-          "partitions",
+          "default_queue",
+          "queues",
           "submit_options",
           "type"
         ],

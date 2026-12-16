@@ -3,8 +3,8 @@
 msgspec structs: their constraints (ranges, patterns, lengths) are checked
 before a handler runs, and together with the descriptions and examples
 they make up the OpenAPI schema at ``/api/docs``. The job request uses
-reflow's scheduler-neutral words: ``cpus``, ``mem``, ``time``,
-``partition``, ``account``; anything scheduler-specific goes into
+the same words on every scheduler: ``cpus``, ``mem``, ``time``, ``queue``,
+``account``, ``workdir``; anything scheduler-specific goes into
 ``submit_options``.
 """
 
@@ -143,12 +143,12 @@ class JobRequest(Struct, kw_only=True, forbid_unknown_fields=True):
             examples=["30", "02:00:00", "1-12:00:00"],
         ),
     ] = "00:30:00"
-    partition: Annotated[
+    queue: Annotated[
         _SCHEDULER_WORD | None,
         Meta(
-            description="Where the job runs: one of the gateway's partitions "
-            "(``GET /.well-known/jobgate`` lists them). Default: the "
-            "gateway's default partition.",
+            description="Where the job runs: one of the gateway's queues (on "
+            "Slurm: partitions; ``GET /.well-known/jobgate`` lists them). "
+            "Default: the gateway's default queue.",
             examples=["compute", "shared"],
         ),
     ] = None
@@ -171,9 +171,10 @@ class JobRequest(Struct, kw_only=True, forbid_unknown_fields=True):
     output: Annotated[
         _PATH | None,
         Meta(
-            description="File for stdout, absolute or relative to ``workdir``; "
-            "``%j`` is the scheduler's job id. Default: the scheduler's "
-            "(``slurm-%j.out`` in ``workdir``). jobgate never reads it.",
+            description="File for stdout, absolute or relative to ``workdir``. "
+            "``%j`` stands for the job's id, on every scheduler but PBS, "
+            "where it is refused. Default: the scheduler's (on Slurm "
+            "``slurm-%j.out`` in ``workdir``). jobgate never reads it.",
             examples=["logs/%j.out"],
         ),
     ] = None
@@ -186,12 +187,12 @@ class JobRequest(Struct, kw_only=True, forbid_unknown_fields=True):
     ] = None
     submit_options: Annotated[
         dict[
-            Annotated[str, Meta(pattern=r"^[a-z][a-z0-9_-]*$")],
+            Annotated[str, Meta(pattern=r"^[A-Za-z][A-Za-z0-9_-]*$")],
             Annotated[str, Meta(pattern=r"^[^\x00\n]*$")],
         ],
         Meta(
-            description="Scheduler-specific options, by long name without "
-            "dashes, from those the gateway allows "
+            description="Scheduler-specific options, by name without dashes, "
+            "as the scheduler spells them, from those the gateway allows "
             "(``GET /.well-known/jobgate`` lists them).",
             examples=[{"qos": "express", "constraint": "512G"}],
         ),
@@ -199,6 +200,7 @@ class JobRequest(Struct, kw_only=True, forbid_unknown_fields=True):
 
 
 JobStatusName = Literal["QUEUED", "RUNNING", "ENDED", "UNKNOWN"]
+OutcomeName = Literal["completed", "failed", "cancelled", "timeout", "out_of_memory"]
 
 
 class JobInfo(Struct, kw_only=True):
@@ -237,6 +239,16 @@ class JobInfo(Struct, kw_only=True):
             examples=["COMPLETED"],
         ),
     ]
+    outcome: Annotated[
+        OutcomeName | None,
+        Meta(
+            description="How an ended job ended, the same words on every "
+            "scheduler: ``completed``, ``failed``, ``cancelled``, ``timeout`` "
+            "or ``out_of_memory``. Null while it hasn't ended, or before the "
+            "scheduler said how.",
+            examples=["completed"],
+        ),
+    ] = None
     updated_at: Annotated[
         datetime,
         Meta(description="When the scheduler last confirmed this state."),
@@ -264,15 +276,21 @@ class ProviderInfo(Struct, kw_only=True):
 class SchedulerInfo(Struct, kw_only=True):
     """What a job request may choose on this gateway."""
 
-    type: Annotated[str, Meta(examples=["slurm"])]
-    default_partition: Annotated[
+    type: Annotated[
+        str,
+        Meta(
+            description="``slurm``, ``pbs``, ``lsf``, ``sge`` or ``flux``.",
+            examples=["slurm"],
+        ),
+    ]
+    default_queue: Annotated[
         str | None,
         Meta(
-            description="Where jobs go without a ``partition``; null: the "
+            description="Where jobs go without a ``queue``; null: the "
             "scheduler's default."
         ),
     ]
-    partitions: Annotated[list[str], Meta(description="Partitions a request may name.")]
+    queues: Annotated[list[str], Meta(description="Queues a request may name.")]
     submit_options: Annotated[
         list[str],
         Meta(description="Names a request may use in ``submit_options``."),

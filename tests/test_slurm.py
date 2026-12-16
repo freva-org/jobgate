@@ -53,7 +53,8 @@ def resources(name: str, **options: Any) -> JobResources:
         mem="100M",
         time_limit="00:05:00",
         output_path=Path("/dev/null"),
-        submit_options={"chdir": "/tmp", **options},
+        workdir=Path("/tmp"),
+        submit_options=options,
     )
 
 
